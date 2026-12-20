@@ -1,9 +1,12 @@
 
 import { supabase } from "./supabase.js";
 
+// Buscar perfil do usuário
 export async function buscarPerfil() {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError
+  } = await supabase.auth.getUser();
 
   if (authError) throw authError;
   if (!user) throw new Error("Você precisa entrar na sua conta.");
@@ -15,12 +18,21 @@ export async function buscarPerfil() {
     .single();
 
   if (error) throw error;
+
   return data;
 }
 
-export async function salvarPerfil({ username, display_name, bio, language }) {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
+// Salvar perfil do usuário
+export async function salvarPerfil({
+  username,
+  display_name,
+  bio,
+  language
+}) {
+  const {
+    data: { user },
+    error: authError
+  } = await supabase.auth.getUser();
 
   if (authError) throw authError;
   if (!user) throw new Error("Você precisa entrar na sua conta.");
@@ -38,12 +50,16 @@ export async function salvarPerfil({ username, display_name, bio, language }) {
     .single();
 
   if (error) throw error;
+
   return data;
 }
 
+// Enviar foto de perfil
 export async function enviarAvatar(arquivo) {
-  const { data: { user }, error: authError } =
-    await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError
+  } = await supabase.auth.getUser();
 
   if (authError) throw authError;
   if (!user) throw new Error("Você precisa entrar na sua conta.");
@@ -56,8 +72,11 @@ export async function enviarAvatar(arquivo) {
     throw new Error("A imagem deve ter no máximo 2 MB.");
   }
 
-  const extensao = arquivo.type === "image/png" ? "png"
-    : arquivo.type === "image/webp" ? "webp" : "jpg";
+  const extensao = arquivo.type === "image/png"
+    ? "png"
+    : arquivo.type === "image/webp"
+      ? "webp"
+      : "jpg";
 
   const caminho = `${user.id}/avatar.${extensao}`;
 
