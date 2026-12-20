@@ -107,7 +107,7 @@ main{padding:35px 6%}
   margin-bottom:22px;
 }
 
-#status,#listaStatus{
+#status,#listaStatus,#communityStatus{
   color:#c4b5fd;
   margin-bottom:18px;
 }
@@ -177,6 +177,123 @@ main{padding:35px 6%}
   border-top:1px solid #302641;
 }
 
+/* COMUNIDADE */
+
+#comunidade{
+  padding:35px 6%;
+  border-top:1px solid #302641;
+}
+
+.community-layout{
+  max-width:750px;
+  margin:auto;
+}
+
+.post-form{
+  background:#1d182b;
+  padding:20px;
+  border-radius:12px;
+  margin-bottom:25px;
+}
+
+.post-form textarea{
+  width:100%;
+  min-height:110px;
+  padding:14px;
+  border:0;
+  border-radius:8px;
+  resize:vertical;
+  font-family:Arial,sans-serif;
+  margin-bottom:12px;
+}
+
+.post-form button{
+  width:100%;
+}
+
+.community-post{
+  background:#1d182b;
+  padding:18px;
+  border-radius:12px;
+  margin-bottom:18px;
+}
+
+.post-header{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:15px;
+}
+
+.post-avatar{
+  width:45px;
+  height:45px;
+  border-radius:50%;
+  object-fit:cover;
+  background:#302641;
+}
+
+.post-header strong,
+.post-header small{
+  display:block;
+}
+
+.post-header small{
+  color:#aaa;
+  margin-top:5px;
+}
+
+.post-text{
+  line-height:1.6;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin-bottom:15px;
+}
+
+.post-actions{
+  margin-bottom:15px;
+}
+
+.post-actions button{
+  padding:10px 15px;
+}
+
+.post-comments{
+  border-top:1px solid #393047;
+  padding-top:15px;
+}
+
+.comment-item{
+  background:#292238;
+  padding:12px;
+  border-radius:8px;
+  margin-top:10px;
+}
+
+.comment-item p{
+  margin-top:6px;
+  overflow-wrap:anywhere;
+  line-height:1.5;
+}
+
+.comment-form{
+  display:flex;
+  gap:8px;
+  margin-top:15px;
+}
+
+.comment-form input{
+  flex:1;
+  min-width:0;
+  padding:12px;
+  border:0;
+  border-radius:7px;
+}
+
+.comment-form button{
+  padding:12px 18px;
+}
+
 footer{
   text-align:center;
   padding:30px;
@@ -190,11 +307,17 @@ footer{
   .hero{padding:45px 6%}
   .search{flex-direction:column}
   .search button{width:100%}
+
   .grid{
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:12px;
   }
+
   .anime img{height:210px}
+
+  .comment-form{
+    flex-direction:column;
+  }
 }
 </style>
 </head>
@@ -208,6 +331,7 @@ footer{
     <a href="#inicio">Início</a>
     <a href="#catalogo">Animes</a>
     <a href="#minhaLista">Minha Lista</a>
+    <a href="#comunidade">Comunidade</a>
   </nav>
 </header>
 
@@ -250,12 +374,46 @@ footer{
   <div class="grid" id="minhaListaGrid"></div>
 </section>
 
+<!-- COMUNIDADE LISTANIME -->
+
+<section id="comunidade">
+  <div class="community-layout">
+
+    <h2 class="section-title">
+      Comunidade ListAnime 🌎
+    </h2>
+
+    <p id="communityStatus">
+      Carregando publicações...
+    </p>
+
+    <form id="postForm" class="post-form">
+      <textarea
+        id="postContent"
+        placeholder="O que você está assistindo? Compartilhe com a comunidade!"
+        maxlength="3000"
+        required
+      ></textarea>
+
+      <button type="submit">
+        Publicar
+      </button>
+    </form>
+
+    <div id="communityFeed"></div>
+
+  </div>
+</section>
+
 <footer>
   <p>© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
+
   <p style="margin-top:8px">
     Português · English · 日本語 · Español
   </p>
 </footer>
+
+<!-- FUNCIONALIDADES DA LISTA -->
 
 <script type="module">
 import {
@@ -358,7 +516,7 @@ async function loadAnime(search = "") {
       card.className = "anime";
 
       const img = document.createElement("img");
-      img.src = anime.coverImage.large;
+      img.src = anime.coverImage?.large || "";
       img.alt = name;
       img.loading = "lazy";
 
@@ -474,7 +632,7 @@ async function carregarMinhaLista() {
       card.className = "anime";
 
       const img = document.createElement("img");
-      img.src = anime.coverImage.large;
+      img.src = anime.coverImage?.large || "";
       img.alt = anime.title.english || anime.title.romaji;
 
       const info = document.createElement("div");
@@ -619,7 +777,13 @@ supabase.auth.getSession().then(({data}) => {
 });
 </script>
 
+<!-- LOGIN E PERFIL -->
+
 <script type="module" src="/js/main.js"></script>
+
+<!-- COMUNIDADE -->
+
+<script type="module" src="/js/community.js"></script>
 
 </body>
 </html>
