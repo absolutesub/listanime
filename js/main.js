@@ -1,17 +1,14 @@
 
 import { cadastrar, entrar, sair } from "./auth.js";
 import { supabase } from "./supabase.js";
+import { abrirPerfil } from "./profile-page.js";
 
 const header = document.querySelector("header");
+const main = document.querySelector("main");
 
 const area = document.createElement("div");
 area.id = "accountArea";
 area.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
-
-area.innerHTML = `
-  <button id="loginButton">Entrar</button>
-  <button id="registerButton">Criar conta</button>
-`;
 
 header.appendChild(area);
 
@@ -28,32 +25,22 @@ panel.style.cssText = `
 
 panel.innerHTML = `
   <h2 id="authTitle" style="margin-bottom:18px">Entrar no ListAnime</h2>
-
   <form id="authForm">
-    <input id="name" placeholder="Seu nome" 
+    <input id="name" placeholder="Seu nome"
       style="display:none;width:100%;padding:13px;margin-bottom:12px">
-
     <input id="email" type="email" placeholder="Seu e-mail"
       required style="width:100%;padding:13px;margin-bottom:12px">
-
     <input id="password" type="password" placeholder="Sua senha"
       required minlength="8"
       style="width:100%;padding:13px;margin-bottom:15px">
-
-    <button id="submitButton" type="submit" style="width:100%">
-      Entrar
-    </button>
+    <button id="submitButton" type="submit" style="width:100%">Entrar</button>
   </form>
-
   <p id="authMessage" style="margin-top:15px;color:#c4a5fd"></p>
-
   <button id="closeAuth" type="button"
-    style="margin-top:12px;background:#393044">
-    Fechar
-  </button>
+    style="margin-top:12px;background:#393044">Fechar</button>
 `;
 
-document.querySelector("main").prepend(panel);
+main.prepend(panel);
 
 let mode = "login";
 
@@ -73,71 +60,63 @@ function openPanel(selectedMode) {
   document.getElementById("authMessage").textContent = "";
 }
 
-document.getElementById("loginButton").onclick =
-  () => openPanel("login");
-
-document.getElementById("registerButton").onclick =
-  () => openPanel("register");
-
 document.getElementById("closeAuth").onclick = () => {
   panel.style.display = "none";
 };
 
-document.getElementById("authForm").addEventListener(
-  "submit",
-  async event => {
-    event.preventDefault();
+document.getElementById("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
-    const name = document.getElementById("name").value.trim();
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
-    const message = document.getElementById("authMessage");
-    const submit = document.getElementById("submitButton");
+  const name = document.getElementById("name").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const message = document.getElementById("authMessage");
+  const submit = document.getElementById("submitButton");
 
-    message.textContent = "Aguarde...";
-    submit.disabled = true;
+  message.textContent = "Aguarde...";
+  submit.disabled = true;
 
-    try {
-      if (mode === "register") {
-        if (!name) throw new Error("Informe seu nome.");
+  try {
+    if (mode === "register") {
+      if (!name) throw new Error("Informe seu nome.");
+      const result = await cadastrar(name, email, password);
 
-        const result = await cadastrar(name, email, password);
-
-        message.textContent = result.session
-          ? "Conta criada com sucesso!"
-          : "Cadastro realizado! Confira seu e-mail para confirmar a conta.";
-      } else {
-        await entrar(email, password);
-        message.textContent = "Login realizado com sucesso!";
-      }
-    } catch (error) {
-      message.textContent = error.message || "Não foi possível concluir.";
-    } finally {
-      submit.disabled = false;
+      message.textContent = result.session
+        ? "Conta criada com sucesso!"
+        : "Cadastro realizado! Confira seu e-mail.";
+    } else {
+      await entrar(email, password);
+      message.textContent = "Login realizado com sucesso!";
     }
+  } catch (error) {
+    message.textContent = error.message || "Não foi possível concluir.";
+  } finally {
+    submit.disabled = false;
   }
-);
+});
 
-supabase.auth.onAuthStateChange((_event, session) => {
+async function atualizarMenu(session) {
   area.replaceChildren();
 
   if (session?.user) {
-    const greeting = document.createElement("span");
-    greeting.textContent =
-      "Olá, " +
-      (session.user.user_metadata?.display_name || session.user.email);
+    const profileButton = document.createElement("button");
+    profileButton.textContent = "Meu Perfil";
+    profileButton.onclick = abrirPerfil;
 
     const logout = document.createElement("button");
     logout.textContent = "Sair";
+    logout.style.background = "#393044";
     logout.onclick = async () => {
       try {
         await sair();
+        panel.style.display = "none";
+        document.querySelector("#perfil")?.remove();
       } catch (error) {
         alert(error.message);
       }
     };
 
-    area.append(greeting, logout);
+    area.append(profileButton, logout);
   } else {
     const login = document.createElement("button");
     login.textContent = "Entrar";
@@ -148,5 +127,14 @@ supabase.auth.onAuthStateChange((_event, session) => {
     register.onclick = () => openPanel("register");
 
     area.append(login, register);
+    document.querySelector("#perfil")?.remove();
   }
+}
+
+supabase.auth.onAuthStateChange((_event, session) => {
+  atualizarMenu(session);
+});
+
+supabase.auth.getSession().then(({ data }) => {
+  atualizarMenu(data.session);
 });
