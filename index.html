@@ -1,0 +1,62 @@
+const result = await response.json();
+    const animes = result.data.Page.media;
+
+    if (!animes.length) {
+      status.textContent = "Nenhum anime encontrado.";
+      return;
+    }
+
+    title.textContent = search
+      ? "Resultados da pesquisa"
+      : "Animes em destaque";
+
+    status.textContent = animes.length + " animes encontrados.";
+
+    animes.forEach(anime => {
+      const name = anime.title.english || anime.title.romaji;
+      const card = document.createElement("article");
+      card.className = "anime";
+
+      const img = document.createElement("img");
+      img.src = anime.coverImage.large;
+      img.alt = name;
+      img.loading = "lazy";
+
+      const info = document.createElement("div");
+      info.className = "info";
+
+      const heading = document.createElement("h3");
+      heading.textContent = name;
+
+      const details = document.createElement("p");
+      details.textContent =
+        "Episódios: " + (anime.episodes || "A confirmar") +
+        " · Nota: " + (anime.averageScore || "N/A");
+
+      const link = document.createElement("a");
+      link.href = anime.siteUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Ver detalhes ↗";
+
+      info.append(heading, details, link);
+      card.append(img, info);
+      grid.appendChild(card);
+    });
+
+  } catch (error) {
+    status.textContent =
+      "Não foi possível carregar os animes. Tente novamente.";
+  }
+}
+
+document.getElementById("searchForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const search = document.getElementById("searchInput").value.trim();
+  if (search) loadAnime(search);
+});
+
+loadAnime();
+</script>
+</body>
+</html>
