@@ -1,4 +1,132 @@
-const result = await response.json();
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#100d1c">
+<title>ListAnime — Sua comunidade de animes</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#100d1c;color:#fff;font-family:Arial,sans-serif}
+header{padding:22px 6%;display:flex;justify-content:space-between;align-items:center;background:#191426}
+.logo{font-size:27px;font-weight:bold;color:#a78bfa}
+.logo span{color:#fff}
+nav a{color:#ddd;text-decoration:none;margin-left:18px;font-size:14px}
+.hero{padding:65px 7%;background:linear-gradient(110deg,#21143c,#40216b,#171126)}
+.hero h1{font-size:clamp(30px,5vw,52px);margin-bottom:15px}
+.hero h1 span{color:#c4a5ff}
+.hero p{color:#ddd;max-width:550px;line-height:1.6;margin-bottom:25px}
+.search{display:flex;max-width:600px;gap:10px}
+.search input{flex:1;min-width:0;padding:15px;border:0;border-radius:8px;background:#fff;color:#222}
+button{border:0;border-radius:8px;padding:14px 20px;background:#8b5cf6;color:#fff;font-weight:bold;cursor:pointer}
+button:hover{background:#7041d8}
+main{padding:35px 6%}
+.section-title{font-size:23px;margin-bottom:22px}
+#status{color:#c4b5fd;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:20px}
+.anime{background:#1d182b;border-radius:12px;overflow:hidden;transition:.2s}
+.anime:hover{transform:translateY(-5px)}
+.anime img{width:100%;height:230px;object-fit:cover;display:block}
+.info{padding:12px}
+.info h3{font-size:14px;line-height:1.4;margin-bottom:8px}
+.info p{font-size:12px;color:#b8accb}
+.info a{display:inline-block;margin-top:10px;color:#c4a5fd;text-decoration:none;font-size:12px}
+footer{text-align:center;padding:30px;color:#aaa;background:#191426;margin-top:40px}
+@media(max-width:550px){
+ header{padding:18px 5%}
+ nav a{margin-left:9px;font-size:12px}
+ .hero{padding:45px 6%}
+ .search{flex-direction:column}
+ .search button{width:100%}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .anime img{height:210px}
+}
+</style>
+</head>
+
+<body>
+<header>
+  <div class="logo">List<span>Anime</span></div>
+  <nav>
+    <a href="#inicio">Início</a>
+    <a href="#catalogo">Animes</a>
+  </nav>
+</header>
+
+<section class="hero" id="inicio">
+  <h1>Seu universo <span>anime</span><br>começa aqui.</h1>
+  <p>
+    Descubra novos animes, acompanhe suas histórias favoritas
+    e faça parte de uma comunidade mundial de fãs.
+  </p>
+  <form class="search" id="searchForm">
+    <input id="searchInput" type="search"
+      placeholder="Pesquisar anime..." required>
+    <button type="submit">Pesquisar</button>
+  </form>
+</section>
+
+<main id="catalogo">
+  <h2 class="section-title" id="catalogTitle">Animes em destaque</h2>
+  <p id="status">Carregando animes...</p>
+  <div class="grid" id="animeGrid"></div>
+</main>
+
+<footer>
+  <p>© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
+  <p style="margin-top:8px">Português · English · 日本語 · Español</p>
+</footer>
+
+<script>
+const endpoint = "https://graphql.anilist.co";
+
+async function loadAnime(search = "") {
+  const grid = document.getElementById("animeGrid");
+  const status = document.getElementById("status");
+  const title = document.getElementById("catalogTitle");
+
+  grid.innerHTML = "";
+  status.textContent = "Buscando animes...";
+
+  const query = `
+    query ($search: String) {
+      Page(page: 1, perPage: 24) {
+        media(
+          search: $search,
+          type: ANIME,
+          sort: TRENDING_DESC
+        ) {
+          id
+          title {
+            romaji
+            english
+          }
+          coverImage {
+            large
+          }
+          episodes
+          averageScore
+          siteUrl
+        }
+      }
+    }
+  `;
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        query,
+        variables: {search: search || null}
+      })
+    });
+
+    if (!response.ok) throw new Error("Falha na consulta");
+
+    const result = await response.json();
     const animes = result.data.Page.media;
 
     if (!animes.length) {
