@@ -610,7 +610,7 @@ async function renderCommunity(target) {
   target.append(
     make("p", "admin-module-kicker", "GERENCIAMENTO"),
     make("h2", "admin-module-title", "Comunidade"),
-    make("p", "admin-module-description", "Consulte publicações e interações da comunidade. Ações de ocultar ou excluir serão liberadas depois das policies de moderação.")
+    make("p", "admin-module-description", "Consulte publicações e interações e aplique status de moderação com registro no histórico administrativo.")
   );
   const toolbar = make("div", "admin-users-toolbar");
   const search = document.createElement("input");
@@ -627,21 +627,25 @@ async function renderCommunity(target) {
   let profiles = new Map();
   let comments = [];
   let likes = [];
+  let moderation = new Map();
   async function loadCommunity() {
     reload.disabled = true;
     list.replaceChildren();
     try {
-      const [postResult, commentResult, likeResult] = await Promise.all([
+      const [postResult, commentResult, likeResult, moderationResult] = await Promise.all([
         supabase.from("posts").select("id, user_id, content, created_at").order("created_at", {ascending: false}).limit(100),
         supabase.from("comments").select("id, post_id, user_id, content, created_at").order("created_at", {ascending: false}).limit(500),
-        supabase.from("post_likes").select("post_id, user_id").limit(1000)
+        supabase.from("post_likes").select("post_id, user_id").limit(1000),
+        supabase.from("community_post_moderation").select("post_id, is_hidden, is_pinned, is_featured, moderation_reason, moderated_by, moderated_at")
       ]);
       if (postResult.error) throw postResult.error;
       if (commentResult.error) throw commentResult.error;
       if (likeResult.error) throw likeResult.error;
+      if (moderationResult.error) throw moderationResult.error;
       posts = postResult.data || [];
       comments = commentResult.data || [];
       likes = likeResult.data || [];
+      moderation = new Map((moderationResult.data || []).map(item => [String(item.post_id), item]));
       const ids = [...new Set([...posts.map(post => post.user_id), ...comments.map(comment => comment.user_id)])];
       if (ids.length) {
         const profileResult = await supabase.from("profiles").select("id, username, display_name, avatar_url").in("id", ids);
@@ -666,6 +670,7 @@ async function renderCommunity(target) {
     }
     filtered.forEach(post => {
       const profile = profiles.get(post.user_id);
+      const postModeration = moderation.get(String(post.id)) || {};
       const postComments = comments.filter(comment => comment.post_id === post.id);
       const postLikes = likes.filter(like => like.post_id === post.id);
       const row = make("article", "admin-community-row");
@@ -675,6 +680,44 @@ async function renderCommunity(target) {
         make("p", null, post.content),
         make("span", null, `${postLikes.length} curtida${postLikes.length === 1 ? "" : "s"} · ${postComments.length} comentário${postComments.length === 1 ? "" : "s"}`)
       );
+      const controls = make("div", "admin-community-controls");
+      const statusLabel = make("small", null, [
+        postModeration.is_hidden && "Oculta",
+        postModeration.is_pinned && "Fixada",
+        postModeration.is_featured && "Destacada"
+      ].filter(Boolean).join(" · ") || "Sem status de moderação");
+      async function toggleModeration(field, label) {
+        const before = {...postModeration};
+        const next = {...postModeration, post_id: String(post.id), [field]: !Boolean(postModeration[field])};
+        try {
+          const user = (await supabase.auth.getUser()).data.user;
+          if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+          next.moderated_by = user.id;
+          next.moderated_at = new Date().toISOString();
+          const {data, error} = await supabase.from("community_post_moderation").upsert(next).select().single();
+          if (error) throw error;
+          moderation.set(String(post.id), data);
+          await recordAudit({
+            action: `${next[field] ? "enable" : "disable"}_${field}`,
+            entityType: "community_post",
+            entityId: String(post.id),
+            beforeData: before,
+            afterData: data,
+            reason: `${label} pela administração`
+          });
+          drawCommunity();
+        } catch (error) {
+          alert(`Não foi possível atualizar a publicação: ${error.message || "erro desconhecido"}`);
+        }
+      }
+      [["is_hidden", "Ocultar"], ["is_pinned", "Fixar"], ["is_featured", "Destacar"]].forEach(([field, label]) => {
+        const button = make("button", null, `${postModeration[field] ? "Remover" : label}`);
+        button.type = "button";
+        button.addEventListener("click", () => toggleModeration(field, label));
+        controls.appendChild(button);
+      });
+      controls.appendChild(statusLabel);
+      row.appendChild(controls);
       if (postComments.length) {
         const details = make("details", "admin-log-details");
         details.appendChild(make("summary", null, "Ver comentários"));
