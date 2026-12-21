@@ -368,7 +368,7 @@ async function renderAnimes(target) {
   target.append(
     make("p", "admin-module-kicker", "CATÁLOGO"),
     make("h2", "admin-module-title", "Gerenciamento de animes"),
-    make("p", "admin-module-description", "Pesquise na AniList e abra a página interna do ListAnime. Destaques e edições próprias serão conectados em uma próxima migração.")
+    make("p", "admin-module-description", "Pesquise na AniList, marque animes em destaque e organize coleções exibidas pelo ListAnime.")
   );
   const form = make("form", "admin-users-toolbar");
   const input = document.createElement("input");
@@ -395,12 +395,19 @@ async function renderAnimes(target) {
         status.textContent = "Nenhum anime encontrado.";
         return;
       }
+      const {data: overrides, error: overridesError} = await supabase
+        .from("anime_overrides")
+        .select("anilist_id, featured_home, collection, custom_title, custom_synopsis, custom_cover_url, custom_banner_url, custom_trailer_url")
+        .in("anilist_id", animes.map(anime => anime.id));
+      if (overridesError) throw overridesError;
+      const overrideMap = new Map((overrides || []).map(item => [item.anilist_id, item]));
       status.textContent = `${animes.length} resultado${animes.length === 1 ? "" : "s"} encontrado${animes.length === 1 ? "" : "s"}.`;
       animes.forEach(anime => {
-        const title = anime.title?.english || anime.title?.romaji || anime.title?.native || "Anime sem título";
+        const override = overrideMap.get(anime.id) || {};
+        const title = override.custom_title || anime.title?.english || anime.title?.romaji || anime.title?.native || "Anime sem título";
         const card = make("article", "admin-anime-card");
         const cover = document.createElement("img");
-        cover.src = validAniListImage(anime.coverImage?.large);
+        cover.src = validAniListImage(override.custom_cover_url || anime.coverImage?.large);
         cover.alt = title;
         cover.loading = "lazy";
         const info = make("div", "admin-anime-card-info");
@@ -413,7 +420,41 @@ async function renderAnimes(target) {
         const link = make("a", null, "Abrir no ListAnime");
         link.href = `#anime/${anime.id}`;
         const id = make("code", null, `AniList #${anime.id}`);
-        actions.append(link, id);
+        const controls = make("div", "admin-anime-edit-controls");
+        const featuredLabel = make("label", "admin-featured-label");
+        const featured = document.createElement("input");
+        featured.type = "checkbox";
+        featured.checked = override.featured_home === true;
+        featuredLabel.append(featured, make("span", null, "Destacar na página inicial"));
+        const collection = document.createElement("input");
+        collection.className = "admin-collection-input";
+        collection.placeholder = "Coleção opcional";
+        collection.maxLength = 80;
+        collection.value = override.collection || "";
+        const save = make("button", null, "Salvar destaque");
+        save.type = "button";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          try {
+            const user = (await supabase.auth.getUser()).data.user;
+            if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+            const {error} = await supabase.from("anime_overrides").upsert({
+              anilist_id: anime.id,
+              featured_home: featured.checked,
+              collection: collection.value.trim() || null,
+              updated_by: user.id,
+              updated_at: new Date().toISOString()
+            });
+            if (error) throw error;
+            status.textContent = `${title} atualizado com sucesso.`;
+          } catch (error) {
+            status.textContent = error.message || "Não foi possível salvar o destaque.";
+          } finally {
+            save.disabled = false;
+          }
+        });
+        controls.append(featuredLabel, collection, save);
+        actions.append(link, id, controls);
         card.append(cover, info, actions);
         grid.appendChild(card);
       });
