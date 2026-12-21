@@ -437,8 +437,8 @@ footer{
   </nav>
 </header>
 <section class="hero" id="inicio">
-  <h1>Seu universo <span>anime</span><br>começa aqui.</h1>
-  <p>
+  <h1 id="homeHeroTitle">Seu universo <span>anime</span><br>começa aqui.</h1>
+  <p id="homeHeroDescription">
     Descubra novos animes, acompanhe suas histórias favoritas
     e faça parte de uma comunidade mundial de fãs.
   </p>
@@ -506,9 +506,9 @@ footer{
 </section>
 <section id="adminMount" hidden aria-live="polite"></section>
 <footer>
-  <p>© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
+  <p id="siteFooterCopyright">© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
   <p style="margin-top:8px">
-    Português · English · 日本語 · Español
+    <span id="siteFooterLanguages">Português · English · 日本語 · Español</span>
   </p>
 </footer>
 <script type="module">
@@ -537,6 +537,22 @@ let animePage = 1;
 let animeSearch = "";
 let seasonRequest = 0;
 const ANILIST_TIMEOUT_MS = 15000;
+
+async function carregarConteudoPublico() {
+  try {
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "footer"]);
+    if (error) return;
+    const content = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
+    const hero = content.get("home_hero");
+    const footer = content.get("footer");
+    if (hero?.title) document.getElementById("homeHeroTitle").textContent = hero.title;
+    if (hero?.description) document.getElementById("homeHeroDescription").textContent = hero.description;
+    if (footer?.copyright) document.getElementById("siteFooterCopyright").textContent = footer.copyright;
+    if (footer?.languages) document.getElementById("siteFooterLanguages").textContent = footer.languages;
+  } catch (error) {
+    console.warn("Conteúdo editorial não disponível:", error);
+  }
+}
 
 function validarUrlImagem(valor) {
   if (typeof valor !== "string" || !valor) return "";
@@ -1031,6 +1047,7 @@ function sincronizarPaginaPelaRota() {
 window.addEventListener("hashchange", sincronizarPaginaPelaRota);
 sincronizarPaginaPelaRota();
 loadCurrentSeason();
+carregarConteudoPublico();
 // INICIALIZAÇÃO E AUTENTICAÇÃO
 supabase.auth.onAuthStateChange((_event, session) => {
   // Executa depois que o callback de autenticação termina
