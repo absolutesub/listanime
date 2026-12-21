@@ -8,7 +8,7 @@ let currentSettings = null;
 let renderingAdmin = false;
 
 function setAdminView(active) {
-  ["homeTemporada", "catalogo", "animeDetalhes", "minhaLista", "comunidade"].forEach(id => {
+  ["homeTemporada", "catalogo", "animeDetalhes", "minhaLista", "comunidade", "notificacoes"].forEach(id => {
     const element = document.getElementById(id);
     if (element) element.hidden = active;
   });
