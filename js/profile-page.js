@@ -1,4 +1,5 @@
 
+
 import { supabase } from "./supabase.js";
 
 import {
@@ -6,6 +7,15 @@ import {
   salvarPerfil,
   enviarAvatar
 } from "./profile.js";
+
+// Fecha o perfil quando o usuário navega pelo menu principal.
+document.querySelector("header nav")?.addEventListener("click", event => {
+  const link = event.target.closest("a[href^='#']");
+
+  if (link) {
+    document.querySelector("#perfil")?.remove();
+  }
+});
 
 export async function abrirPerfil() {
   const { data: { user }, error: authError } =
@@ -60,6 +70,14 @@ export async function abrirPerfil() {
   `;
 
   area.innerHTML = `
+    <button
+      id="voltarPerfil"
+      type="button"
+      style="margin-bottom:20px;background:#393044"
+    >
+      ← Voltar ao ListAnime
+    </button>
+
     <h2 style="margin-bottom:20px">Meu perfil</h2>
 
     <div style="margin-bottom:20px">
@@ -90,6 +108,7 @@ export async function abrirPerfil() {
     <form id="profileForm">
 
       <label>Nome de exibição</label>
+
       <input
         id="displayName"
         maxlength="60"
@@ -99,6 +118,7 @@ export async function abrirPerfil() {
       >
 
       <label>Nome de usuário (@)</label>
+
       <input
         id="username"
         maxlength="30"
@@ -109,6 +129,7 @@ export async function abrirPerfil() {
       >
 
       <label>Biografia</label>
+
       <textarea
         id="bio"
         maxlength="300"
@@ -116,6 +137,7 @@ export async function abrirPerfil() {
       >${perfil.bio || ""}</textarea>
 
       <label>Idioma preferido</label>
+
       <select
         id="language"
         style="display:block;width:100%;padding:12px;margin:8px 0 18px"
@@ -132,11 +154,26 @@ export async function abrirPerfil() {
         id="profileMessage"
         style="margin-top:15px;color:#c4a5fd"
       ></p>
-
     </form>
   `;
 
-  document.querySelector("main").prepend(area);
+  const main = document.querySelector("main");
+
+  if (!main) {
+    throw new Error("Não foi possível localizar a área principal.");
+  }
+
+  main.prepend(area);
+
+  // Botão para fechar o perfil e voltar ao catálogo.
+  area.querySelector("#voltarPerfil").addEventListener("click", () => {
+    area.remove();
+
+    document.querySelector("#catalogo")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  });
 
   area.querySelector("#language").value =
     perfil.language || "pt-BR";
@@ -158,8 +195,10 @@ export async function abrirPerfil() {
       area.querySelector("#avatarPreview").src = url;
 
       message.textContent = "Foto atualizada com sucesso!";
+
     } catch (error) {
-      message.textContent = "Erro ao enviar foto: " + error.message;
+      message.textContent =
+        "Erro ao enviar foto: " + error.message;
     }
   });
 
@@ -197,9 +236,11 @@ export async function abrirPerfil() {
         });
 
         message.textContent = "Perfil salvo com sucesso!";
+
       } catch (error) {
         message.textContent = "Erro: " + error.message;
       }
     }
   );
 }
+
