@@ -2,6 +2,7 @@ import { supabase } from "./supabase.js";
 
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
 const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
+const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 let currentUserIsAdmin = false;
 let currentSettings = null;
 let renderingAdmin = false;
@@ -89,6 +90,45 @@ async function uploadAsset(file, path) {
   if (error) throw error;
   const { data } = supabase.storage.from("site-assets").getPublicUrl(path);
   return `${data.publicUrl}?v=${Date.now()}`;
+}
+
+function validAniListImage(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.endsWith(".anilist.co") ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+async function searchAniList(search) {
+  const query = `
+    query ($search: String) {
+      Page(page: 1, perPage: 24) {
+        media(search: $search, type: ANIME, sort: POPULARITY_DESC) {
+          id
+          title { romaji english native }
+          coverImage { large }
+          format
+          episodes
+          averageScore
+          status
+          season
+          seasonYear
+        }
+      }
+    }
+  `;
+  const response = await fetch(ANILIST_ENDPOINT, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({query, variables: {search}})
+  });
+  if (!response.ok) throw new Error("A AniList não respondeu corretamente.");
+  const result = await response.json();
+  if (result.errors) throw new Error("A busca na AniList falhou.");
+  return result.data?.Page?.media || [];
 }
 
 function makeStat(label, value, description, tone = "purple") {
@@ -324,6 +364,68 @@ async function renderPermissions(target) {
   }
 }
 
+async function renderAnimes(target) {
+  target.append(
+    make("p", "admin-module-kicker", "CATÁLOGO"),
+    make("h2", "admin-module-title", "Gerenciamento de animes"),
+    make("p", "admin-module-description", "Pesquise na AniList e abra a página interna do ListAnime. Destaques e edições próprias serão conectados em uma próxima migração.")
+  );
+  const form = make("form", "admin-users-toolbar");
+  const input = document.createElement("input");
+  input.className = "admin-user-search";
+  input.type = "search";
+  input.placeholder = "Pesquisar anime na AniList...";
+  input.required = true;
+  const button = make("button", null, "Pesquisar");
+  button.type = "submit";
+  form.append(input, button);
+  const status = make("p", "admin-message", "Digite o nome de um anime para pesquisar.");
+  const grid = make("div", "admin-anime-results");
+  target.append(form, status, grid);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const term = input.value.trim();
+    if (!term) return;
+    button.disabled = true;
+    grid.replaceChildren();
+    status.textContent = "Pesquisando na AniList...";
+    try {
+      const animes = await searchAniList(term);
+      if (!animes.length) {
+        status.textContent = "Nenhum anime encontrado.";
+        return;
+      }
+      status.textContent = `${animes.length} resultado${animes.length === 1 ? "" : "s"} encontrado${animes.length === 1 ? "" : "s"}.`;
+      animes.forEach(anime => {
+        const title = anime.title?.english || anime.title?.romaji || anime.title?.native || "Anime sem título";
+        const card = make("article", "admin-anime-card");
+        const cover = document.createElement("img");
+        cover.src = validAniListImage(anime.coverImage?.large);
+        cover.alt = title;
+        cover.loading = "lazy";
+        const info = make("div", "admin-anime-card-info");
+        info.append(
+          make("strong", null, title),
+          make("small", null, `${anime.format || "N/A"} · ${anime.episodes || "?"} episódios · Nota ${anime.averageScore || "N/A"}`),
+          make("small", null, `${anime.status || "N/A"}${anime.seasonYear ? ` · ${anime.season || ""} ${anime.seasonYear}` : ""}`)
+        );
+        const actions = make("div", "admin-anime-actions");
+        const link = make("a", null, "Abrir no ListAnime");
+        link.href = `#anime/${anime.id}`;
+        const id = make("code", null, `AniList #${anime.id}`);
+        actions.append(link, id);
+        card.append(cover, info, actions);
+        grid.appendChild(card);
+      });
+    } catch (error) {
+      console.error("Erro ao buscar animes:", error);
+      status.textContent = error.message || "Não foi possível pesquisar na AniList.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -405,6 +507,7 @@ function renderModule(key, target) {
   target.replaceChildren();
   if (key === "overview") return renderOverview(target);
   if (key === "users") return renderUsers(target);
+  if (key === "animes") return renderAnimes(target);
   if (key === "permissions") return renderPermissions(target);
   if (key === "settings") {
     target.append(
