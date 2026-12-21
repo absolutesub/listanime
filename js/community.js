@@ -192,6 +192,29 @@ async function criarPublicacao(conteudo) {
   if (error) throw error;
 }
 
+async function denunciarConteudo({postId = null, commentId = null}) {
+  if (!usuarioAtual) {
+    throw new Error("Entre na sua conta para denunciar.");
+  }
+  const motivo = window.prompt("Informe o motivo: spam, assedio, discurso_odio, conteudo_sexual, spoiler, desinformacao ou outro.");
+  if (motivo === null) return;
+  const motivoNormalizado = motivo.trim().toLowerCase().replaceAll(" ", "_");
+  const motivosPermitidos = ["spam", "assedio", "discurso_odio", "conteudo_sexual", "spoiler", "desinformacao", "outro"];
+  if (!motivosPermitidos.includes(motivoNormalizado)) {
+    throw new Error("Motivo inválido. Use uma das opções informadas.");
+  }
+  const detalhes = window.prompt("Descreva o problema (opcional):") || null;
+  const { error } = await supabase.from("community_reports").insert({
+    reporter_id: usuarioAtual.id,
+    post_id: postId === null ? null : String(postId),
+    comment_id: commentId === null ? null : String(commentId),
+    reason: motivoNormalizado,
+    details: detalhes?.trim() || null
+  });
+  if (error) throw error;
+  alert("Denúncia enviada para análise.");
+}
+
 async function montarPublicacao(post, moderationStatus = {}) {
   const perfil = await buscarPerfil(post.user_id);
   const curtidas = await carregarCurtidas(post.id);
@@ -273,6 +296,17 @@ async function montarPublicacao(post, moderationStatus = {}) {
   };
 
   acoes.appendChild(botaoCurtir);
+  const botaoDenuncia = document.createElement("button");
+  botaoDenuncia.type = "button";
+  botaoDenuncia.textContent = "Denunciar";
+  botaoDenuncia.onclick = async () => {
+    try {
+      await denunciarConteudo({postId: post.id});
+    } catch (error) {
+      alert(error.message);
+    }
+  };
+  acoes.appendChild(botaoDenuncia);
 
   const areaComentarios = document.createElement("div");
   areaComentarios.className = "post-comments";
@@ -299,7 +333,19 @@ async function montarPublicacao(post, moderationStatus = {}) {
     const conteudo = document.createElement("p");
     conteudo.textContent = comentario.content;
 
-    item.append(autor, conteudo);
+    const botaoDenunciaComentario = document.createElement("button");
+    botaoDenunciaComentario.type = "button";
+    botaoDenunciaComentario.className = "comment-report-button";
+    botaoDenunciaComentario.textContent = "Denunciar comentário";
+    botaoDenunciaComentario.onclick = async () => {
+      try {
+        await denunciarConteudo({commentId: comentario.id});
+      } catch (error) {
+        alert(error.message);
+      }
+    };
+
+    item.append(autor, conteudo, botaoDenunciaComentario);
     areaComentarios.appendChild(item);
   }
 
