@@ -164,16 +164,39 @@ main{padding:35px 6%}
   grid-template-columns:minmax(220px,320px) 1fr;
   gap:28px;
   padding:24px;
-  background:#1d182b;
+  background:linear-gradient(135deg,#241a38,#171322 70%);
   border-radius:14px;
+  border:1px solid #44345e;
+  box-shadow:0 18px 45px rgba(0,0,0,.25);
 }
+.anime-detail-page{
+  position:relative;
+  max-width:1050px;
+  margin:auto;
+  padding:28px;
+  border-radius:18px;
+  background:linear-gradient(180deg,rgba(28,20,43,.94),#100d1c 55%);
+  overflow:hidden;
+}
+.anime-detail-page::before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:280px;
+  background-image:linear-gradient(180deg,rgba(16,13,28,.15),#100d1c),var(--anime-banner);
+  background-size:cover;
+  background-position:center;
+  opacity:.28;
+  pointer-events:none;
+}
+.anime-detail-page>*{position:relative}
 .anime-detail-card img{
   width:100%;
   max-height:470px;
   object-fit:cover;
   border-radius:10px;
 }
-.anime-detail-title{font-size:clamp(26px,4vw,42px);margin-bottom:16px}
+.anime-detail-title{font-size:clamp(28px,4vw,46px);margin-bottom:16px;letter-spacing:-.5px}
 .anime-detail-meta,.anime-detail-genres{color:#c4b5fd;line-height:1.7;margin-bottom:16px}
 .anime-detail-panel{
   display:grid;
@@ -181,8 +204,9 @@ main{padding:35px 6%}
   gap:10px;
   margin:12px 0 22px;
   padding:15px;
-  background:#292238;
+  background:rgba(41,34,56,.82);
   border-radius:9px;
+  border:1px solid #3d3154;
 }
 .anime-detail-item{color:#ddd;line-height:1.5}
 .anime-detail-item strong{color:#c4b5fd}
@@ -197,7 +221,10 @@ main{padding:35px 6%}
 .related-card img,.character-card img{width:100%;height:180px;object-fit:cover;border-radius:7px;background:#302641}
 .related-card small,.character-card small{color:#c4b5fd}
 .character-card strong,.character-card small,.related-card strong,.related-card small{overflow-wrap:anywhere}
+.anime-tag-list{display:flex;flex-wrap:wrap;gap:9px}
+.anime-tag{padding:7px 11px;border-radius:999px;background:#302449;color:#d9ccff;border:1px solid #4b3a6c;font-size:13px}
 @media(max-width:700px){
+  .anime-detail-page{padding:14px}
   .anime-detail-card{grid-template-columns:1fr}
   .anime-detail-card img{max-height:420px}
 }
