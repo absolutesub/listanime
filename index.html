@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#100d1c">
+<meta name="description" content="ListAnime — sua comunidade de animes, notícias e artigos.">
+<meta property="og:title" content="ListAnime — Sua comunidade de animes">
+<meta property="og:description" content="ListAnime — sua comunidade de animes, notícias e artigos.">
 <title>ListAnime — Sua comunidade de animes</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -735,6 +738,16 @@ function mostrarPagina(id) {
   document.getElementById("animeDetalhes")?.setAttribute("hidden", "");
 }
 
+function atualizarMetaArtigo(title = "ListAnime — Sua comunidade de animes", description = "ListAnime — sua comunidade de animes, notícias e artigos.") {
+  document.title = title;
+  const descriptionMeta = document.querySelector('meta[name="description"]');
+  const ogTitle = document.querySelector('meta[property="og:title"]');
+  const ogDescription = document.querySelector('meta[property="og:description"]');
+  if (descriptionMeta) descriptionMeta.content = description;
+  if (ogTitle) ogTitle.content = title;
+  if (ogDescription) ogDescription.content = description;
+}
+
 async function carregarArtigoPublico(slug) {
   const page = document.getElementById("artigoDetalhes");
   if (!page) return;
@@ -751,6 +764,7 @@ async function carregarArtigoPublico(slug) {
     .eq("status", "published")
     .maybeSingle();
   if (error || !article) {
+    atualizarMetaArtigo("Notícia não encontrada — ListAnime", "A notícia solicitada não foi encontrada ou ainda não foi publicada.");
     page.replaceChildren();
     const message = document.createElement("p");
     message.className = "detail-status";
@@ -758,6 +772,7 @@ async function carregarArtigoPublico(slug) {
     page.appendChild(message);
     return;
   }
+  atualizarMetaArtigo(`${article.title} — ListAnime`, article.excerpt || article.content?.slice(0, 160) || "Notícias e artigos do ListAnime.");
   const articlePage = document.createElement("article");
   articlePage.className = "article-detail-page";
   const back = document.createElement("button");
@@ -1170,17 +1185,23 @@ function sincronizarPaginaPelaRota() {
     const slug = decodeURIComponent(rota.slice("#noticia/".length));
     carregarArtigoPublico(slug);
   } else if (rota === "#catalogo") {
+    atualizarMetaArtigo();
     mostrarPagina("catalogo");
   } else if (rota === "#minhaLista") {
+    atualizarMetaArtigo();
     mostrarPagina("minhaLista");
   } else if (rota === "#comunidade") {
+    atualizarMetaArtigo();
     mostrarPagina("comunidade");
   } else if (rota === "#notificacoes") {
+    atualizarMetaArtigo();
     mostrarPagina("notificacoes");
   } else if (rota === "#noticias") {
+    atualizarMetaArtigo("Notícias — ListAnime", "Notícias e artigos da comunidade ListAnime.");
     mostrarPagina("noticias");
     carregarArtigosPublicos();
   } else if (rota === "#inicio" || !rota) {
+    atualizarMetaArtigo();
     mostrarPagina("homeTemporada");
   }
 }
