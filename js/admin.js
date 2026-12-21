@@ -916,6 +916,43 @@ async function renderReports(target) {
         }
       });
       controls.append(decision, save);
+      const hideTarget = make("button", null, "Ocultar alvo");
+      hideTarget.type = "button";
+      hideTarget.addEventListener("click", async () => {
+        if (!window.confirm(`Ocultar ${targetLabel.toLowerCase()} da comunidade?`)) return;
+        hideTarget.disabled = true;
+        try {
+          const user = (await supabase.auth.getUser()).data.user;
+          if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+          const table = report.post_id ? "community_post_moderation" : "community_comment_moderation";
+          const key = report.post_id ? "post_id" : "comment_id";
+          const targetId = report.post_id || report.comment_id;
+          const {data: previous} = await supabase.from(table).select("*").eq(key, String(targetId)).maybeSingle();
+          const payload = {
+            ...(previous || {}),
+            [key]: String(targetId),
+            is_hidden: true,
+            moderated_by: user.id,
+            moderated_at: new Date().toISOString()
+          };
+          const {data, error} = await supabase.from(table).upsert(payload).select().single();
+          if (error) throw error;
+          await recordAudit({
+            action: "hide_reported_target",
+            entityType: report.post_id ? "community_post" : "community_comment",
+            entityId: String(targetId),
+            beforeData: previous,
+            afterData: data,
+            reason: `Alvo ocultado a partir da denúncia #${report.id}`
+          });
+          alert("Alvo ocultado da comunidade.");
+        } catch (error) {
+          alert(`Não foi possível ocultar o alvo: ${error.message || "erro desconhecido"}`);
+        } finally {
+          hideTarget.disabled = false;
+        }
+      });
+      controls.appendChild(hideTarget);
       card.appendChild(controls);
       list.appendChild(card);
     });
