@@ -238,6 +238,7 @@ supabase.auth.onAuthStateChange(async (_event, session) => {
   currentUserIsAdmin = await checkAdmin(session);
   updateAdminLink();
   if (window.location.hash === "#admin") {
+    document.getElementById("adminPage")?.remove();
     renderAdminPage().catch(showAdminError);
   }
 });
