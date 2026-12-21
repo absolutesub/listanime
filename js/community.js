@@ -122,28 +122,48 @@ async function curtirPublicacao(postId) {
 }
 
 
+
 async function enviarComentario(postId, conteudo) {
   if (!usuarioAtual) {
-    alert("Entre na sua conta para comentar.");
-    return;
+    throw new Error("Entre na sua conta para comentar.");
   }
 
   const texto = conteudo.trim();
 
-  if (!texto) return;
+  if (!texto) {
+    return;
+  }
 
-  const { error } = await supabase
-    .from("comments")
-    .insert({
-      post_id: postId,
-      user_id: usuarioAtual.id,
-      content: texto
-    });
+  if (texto.length > 1000) {
+    throw new Error("O comentário deve ter no máximo 1000 caracteres.");
+  }
 
-  if (error) throw error;
+  if (comentariosEmAndamento.has(postId)) {
+    return;
+  }
 
-  await carregarFeed(usuarioAtual);
+  comentariosEmAndamento.add(postId);
+
+  try {
+    const usuarioId = usuarioAtual.id;
+
+    const { error } = await supabase
+      .from("comments")
+      .insert({
+        post_id: postId,
+        user_id: usuarioId,
+        content: texto
+      });
+
+    if (error) throw error;
+
+    await carregarFeed(usuarioAtual);
+
+  } finally {
+    comentariosEmAndamento.delete(postId);
+  }
 }
+
 
 async function criarPublicacao(conteudo) {
   if (!usuarioAtual) {
