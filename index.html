@@ -215,6 +215,16 @@ main{padding:35px 6%}
 .detail-section-title{font-size:22px;margin:0 0 14px}
 .anime-detail-description{color:#ddd;line-height:1.7;white-space:pre-line}
 .detail-status{color:#c4b5fd;margin-bottom:18px}
+.admin-page{max-width:760px;margin:25px auto;padding:28px;background:#1d182b;border:1px solid #44345e;border-radius:14px}
+.admin-help{color:#c4b5fd;margin:-12px 0 22px}
+.admin-form{display:grid;gap:10px}
+.admin-form>label:not(.admin-file-field){font-weight:bold;color:#ddd;margin-top:8px}
+.admin-form input:not([type="color"]){padding:11px;border:0;border-radius:7px;background:#fff;color:#222}
+.admin-form input[type="color"]{width:70px;height:42px;padding:3px;border:0;border-radius:7px}
+.admin-file-field{display:grid;gap:8px;padding:14px;background:#292238;border-radius:9px;color:#ddd;margin-top:8px}
+.admin-file-field input{color:#ddd}
+.admin-logo-preview{max-width:220px;max-height:70px;object-fit:contain;background:#100d1c;border-radius:7px;padding:8px}
+.admin-message{color:#c4b5fd;min-height:20px;margin-top:5px}
 .related-grid,.characters-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:14px}
 .related-card,.character-card{display:flex;flex-direction:column;gap:7px;color:#fff;text-decoration:none;background:#1d182b;border-radius:10px;padding:10px}
 .related-card:hover{background:#292238}
@@ -339,6 +349,7 @@ footer{
     <a href="#catalogo">Animes</a>
     <a href="#minhaLista">Minha Lista</a>
     <a href="#comunidade">Comunidade</a>
+    <a href="#admin" id="adminLink" hidden>Administração</a>
   </nav>
 </header>
 <section class="hero" id="inicio">
@@ -400,6 +411,8 @@ footer{
   </p>
 </footer>
 <script type="module">
+import "./js/site-settings.js";
+import "./js/admin.js";
 import "./js/anime-details.js";
 import {
   adicionarAnime,
