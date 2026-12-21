@@ -4,6 +4,14 @@ const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
 const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"];
 let currentUserIsAdmin = false;
 let currentSettings = null;
+let renderingAdmin = false;
+
+function setAdminView(active) {
+  ["catalogo", "animeDetalhes", "minhaLista", "comunidade"].forEach(id => {
+    const element = document.getElementById(id);
+    if (element) element.hidden = active;
+  });
+}
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -90,14 +98,22 @@ async function uploadAsset(file, path) {
 }
 
 async function renderAdminPage() {
+  if (renderingAdmin) return;
+  renderingAdmin = true;
   const existing = document.getElementById("adminPage");
-  if (existing) existing.remove();
+  if (existing) {
+    setAdminView(true);
+    renderingAdmin = false;
+    return;
+  }
+  setAdminView(true);
 
   if (!currentUserIsAdmin) {
     const denied = make("section", "admin-page");
     denied.id = "adminPage";
     denied.appendChild(make("p", "admin-message", "Acesso restrito ao administrador."));
     document.querySelector("main").prepend(denied);
+    renderingAdmin = false;
     return;
   }
 
@@ -199,6 +215,7 @@ async function renderAdminPage() {
 
   area.appendChild(form);
   document.querySelector("main").prepend(area);
+  renderingAdmin = false;
 }
 
 function updateAdminLink() {
@@ -236,6 +253,7 @@ window.addEventListener("hashchange", () => {
     renderAdminPage().catch(showAdminError);
   } else {
     document.getElementById("adminPage")?.remove();
+    setAdminView(false);
   }
 });
 
