@@ -1407,6 +1407,7 @@ async function renderArticlesAdmin(target) {
   cover.type = "file";
   cover.accept = allowedTypes.join(",");
   const statusField = document.createElement("select");
+  let editingArticle = null;
   [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
     const option = document.createElement("option");
     option.value = value;
@@ -1421,13 +1422,17 @@ async function renderArticlesAdmin(target) {
   form.append(make("label", "admin-file-field", "Capa opcional"), cover, make("label", null, "Status"), statusField);
   const create = make("button", null, "Salvar artigo");
   create.type = "submit";
+  const cancelEdit = make("button", null, "Cancelar edição");
+  cancelEdit.type = "button";
+  cancelEdit.hidden = true;
+  cancelEdit.style.background = "#4b3a6c";
   const formStatus = make("p", "admin-message");
-  form.append(create, formStatus);
+  form.append(create, cancelEdit, formStatus);
   const listStatus = make("p", "admin-message", "Carregando artigos...");
   const list = make("div", "admin-articles-list");
   target.append(form, listStatus, list);
   async function loadArticles() {
-    const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, status, cover_url, author_id, published_at, created_at, updated_at").order("created_at", {ascending: false}).limit(100);
+    const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, status, cover_url, author_id, published_at, created_at, updated_at").order("created_at", {ascending: false}).limit(100);
     if (error) {
       listStatus.textContent = `Não foi possível carregar artigos: ${error.message || "execute site-articles.sql"}`;
       return;
@@ -1438,6 +1443,21 @@ async function renderArticlesAdmin(target) {
       const row = make("article", "admin-article-row");
       row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}`), make("p", null, article.excerpt || "Sem resumo."));
       const controls = make("div", "admin-community-controls");
+      const edit = make("button", null, "Editar");
+      edit.type = "button";
+      edit.addEventListener("click", () => {
+        editingArticle = article;
+        title.value = article.title || "";
+        slug.value = article.slug || "";
+        excerpt.value = article.excerpt || "";
+        content.value = article.content || "";
+        statusField.value = article.status || "draft";
+        cover.value = "";
+        create.textContent = "Atualizar artigo";
+        cancelEdit.hidden = false;
+        formStatus.textContent = `Editando: ${article.title}`;
+        form.scrollIntoView({behavior: "smooth", block: "start"});
+      });
       const change = document.createElement("select");
       change.className = "admin-log-filter";
       [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
@@ -1455,20 +1475,44 @@ async function renderArticlesAdmin(target) {
           loadArticles();
         } catch (error) { listStatus.textContent = error.message || "Não foi possível atualizar o artigo."; } finally { saveStatus.disabled = false; }
       });
-      controls.append(change, saveStatus); row.appendChild(controls); list.appendChild(row);
+      controls.append(edit, change, saveStatus); row.appendChild(controls); list.appendChild(row);
     });
   }
+  cancelEdit.addEventListener("click", () => {
+    editingArticle = null;
+    form.reset();
+    create.textContent = "Salvar artigo";
+    cancelEdit.hidden = true;
+    formStatus.textContent = "Edição cancelada.";
+  });
   form.addEventListener("submit", async event => {
     event.preventDefault(); create.disabled = true; formStatus.textContent = "Salvando...";
     try {
       const user = (await supabase.auth.getUser()).data.user;
       if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
-      const coverUrl = await uploadAsset(cover.files[0], "content/article-cover");
-      const payload = {slug: slug.value.trim(), title: title.value.trim(), excerpt: excerpt.value.trim() || null, content: content.value.trim(), cover_url: coverUrl, status: statusField.value, author_id: user.id};
-      const {data, error} = await supabase.from("site_articles").insert(payload).select().single();
-      if (error) throw error;
-      await recordAudit({action: "create", entityType: "site_article", entityId: String(data.id), afterData: data, reason: "Artigo criado pelo painel"});
-      form.reset(); formStatus.textContent = "Artigo salvo."; loadArticles();
+      const newCoverUrl = await uploadAsset(cover.files[0], `content/article-cover-${editingArticle?.id || "new"}`);
+      const payload = {slug: slug.value.trim(), title: title.value.trim(), excerpt: excerpt.value.trim() || null, content: content.value.trim(), status: statusField.value, updated_at: new Date().toISOString()};
+      if (newCoverUrl) payload.cover_url = newCoverUrl;
+      if (editingArticle) {
+        const before = {...editingArticle};
+        const {data, error} = await supabase.from("site_articles").update(payload).eq("id", editingArticle.id).select().single();
+        if (error) throw error;
+        await recordAudit({action: "update", entityType: "site_article", entityId: String(data.id), beforeData: before, afterData: data, reason: "Artigo editado pelo painel"});
+        editingArticle = null;
+        form.reset();
+        create.textContent = "Salvar artigo";
+        cancelEdit.hidden = true;
+        formStatus.textContent = "Artigo atualizado.";
+      } else {
+        const coverUrl = newCoverUrl || null;
+        const insertPayload = {...payload, cover_url: coverUrl, author_id: user.id};
+        const {data, error} = await supabase.from("site_articles").insert(insertPayload).select().single();
+        if (error) throw error;
+        await recordAudit({action: "create", entityType: "site_article", entityId: String(data.id), afterData: data, reason: "Artigo criado pelo painel"});
+        form.reset();
+        formStatus.textContent = "Artigo salvo.";
+      }
+      loadArticles();
     } catch (error) { formStatus.textContent = error.message || "Não foi possível salvar o artigo."; } finally { create.disabled = false; }
   });
   loadArticles();
