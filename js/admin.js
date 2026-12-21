@@ -237,7 +237,7 @@ async function renderUsers(target) {
   target.append(
     make("p", "admin-module-kicker", "GERENCIAMENTO"),
     make("h2", "admin-module-title", "Usuários do ListAnime"),
-    make("p", "admin-module-description", "Consulte os perfis cadastrados. E-mails, banimentos e permissões serão adicionados depois por funções seguras do Supabase.")
+    make("p", "admin-module-description", "Consulte perfis e gerencie status de acesso com motivo, prazo e auditoria.")
   );
   const toolbar = make("div", "admin-users-toolbar");
   const search = document.createElement("input");
@@ -250,12 +250,14 @@ async function renderUsers(target) {
   const list = make("div", "admin-users-list");
   target.appendChild(list);
   try {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, username, display_name, avatar_url, bio")
-      .limit(200);
+    const [{data, error}, moderationResult] = await Promise.all([
+      supabase.from("profiles").select("id, username, display_name, avatar_url, bio").limit(200),
+      supabase.from("user_moderation").select("user_id, status, reason, suspended_until, moderated_at")
+    ]);
     if (error) throw error;
+    if (moderationResult.error) throw moderationResult.error;
     const profiles = data || [];
+    const moderationMap = new Map((moderationResult.data || []).map(item => [item.user_id, item]));
     const draw = () => {
       const term = search.value.trim().toLowerCase();
       list.replaceChildren();
@@ -276,13 +278,59 @@ async function renderUsers(target) {
         avatar.src = profile.avatar_url || "https://placehold.co/80x80/302641/c4a5fd?text=U";
         avatar.alt = `Avatar de ${profile.display_name || profile.username || "usuário"}`;
         const identity = make("div", "admin-user-identity");
+        const moderation = moderationMap.get(profile.id) || {status: "active"};
         identity.append(
           make("strong", null, profile.display_name || "Sem nome de exibição"),
           make("span", null, `@${profile.username || "sem-username"}`),
-          make("small", null, profile.bio || "Sem biografia cadastrada")
+          make("small", null, `${profile.bio || "Sem biografia cadastrada"} · Status: ${moderation.status}`)
         );
         const id = make("code", "admin-user-id", profile.id);
-        row.append(avatar, identity, id);
+        const controls = make("div", "admin-user-moderation-controls");
+        const statusSelect = document.createElement("select");
+        statusSelect.className = "admin-role-select";
+        [["active", "Ativo"], ["restricted", "Restrito"], ["suspended", "Suspenso"]].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          option.selected = moderation.status === value;
+          statusSelect.appendChild(option);
+        });
+        const reason = document.createElement("input");
+        reason.placeholder = "Motivo (opcional)";
+        reason.value = moderation.reason || "";
+        const until = document.createElement("input");
+        until.type = "datetime-local";
+        until.value = moderation.suspended_until ? new Date(moderation.suspended_until).toISOString().slice(0, 16) : "";
+        const save = make("button", null, "Salvar status");
+        save.type = "button";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          try {
+            const user = (await supabase.auth.getUser()).data.user;
+            if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+            const before = {...moderation};
+            const payload = {
+              user_id: profile.id,
+              status: statusSelect.value,
+              reason: reason.value.trim() || null,
+              suspended_until: until.value ? new Date(until.value).toISOString() : null,
+              moderated_by: user.id,
+              moderated_at: new Date().toISOString()
+            };
+            const {data: saved, error: saveError} = await supabase.from("user_moderation").upsert(payload).select().single();
+            if (saveError) throw saveError;
+            moderationMap.set(profile.id, saved);
+            identity.querySelector("small").textContent = `${profile.bio || "Sem biografia cadastrada"} · Status: ${saved.status}`;
+            await recordAudit({action: "update_user_moderation", entityType: "user", entityId: profile.id, beforeData: before, afterData: saved, reason: "Status de usuário atualizado"});
+            status.textContent = "Status do usuário atualizado com sucesso.";
+          } catch (error) {
+            status.textContent = error.message || "Não foi possível atualizar o status.";
+          } finally {
+            save.disabled = false;
+          }
+        });
+        controls.append(statusSelect, reason, until, save);
+        row.append(avatar, identity, id, controls);
         list.appendChild(row);
       });
     };
