@@ -962,6 +962,91 @@ async function renderReports(target) {
   loadReports();
 }
 
+async function renderNotificationsAdmin(target) {
+  target.append(
+    make("p", "admin-module-kicker", "COMUNICAÇÃO"),
+    make("h2", "admin-module-title", "Notificações"),
+    make("p", "admin-module-description", "Envie avisos individuais e consulte o histórico de notificações criadas pela administração.")
+  );
+  const form = document.createElement("form");
+  form.className = "admin-form admin-panel-card";
+  const userId = document.createElement("input");
+  userId.placeholder = "ID do usuário destinatário (UUID)";
+  userId.required = true;
+  const title = document.createElement("input");
+  title.placeholder = "Título da notificação";
+  title.maxLength = 120;
+  title.required = true;
+  const message = document.createElement("textarea");
+  message.placeholder = "Mensagem";
+  message.maxLength = 500;
+  message.required = true;
+  const link = document.createElement("input");
+  link.placeholder = "Link interno opcional, por exemplo #comunidade";
+  const send = make("button", null, "Enviar notificação");
+  send.type = "submit";
+  const formMessage = make("p", "admin-message");
+  form.append(
+    make("label", null, "Destinatário"), userId,
+    make("label", null, "Título"), title,
+    make("label", null, "Mensagem"), message,
+    make("label", null, "Link interno"), link,
+    send, formMessage
+  );
+  target.appendChild(form);
+  const historyStatus = make("p", "admin-message", "Carregando histórico...");
+  const history = make("div", "admin-notification-history");
+  target.append(historyStatus, history);
+  async function loadHistory() {
+    const {data, error} = await supabase.from("notifications").select("id, user_id, type, title, message, link, read_at, created_at").order("created_at", {ascending: false}).limit(100);
+    if (error) {
+      historyStatus.textContent = `Não foi possível carregar o histórico: ${error.message || "erro desconhecido"}`;
+      return;
+    }
+    historyStatus.textContent = `${(data || []).length} notificação${(data || []).length === 1 ? "" : "ões"} no histórico.`;
+    history.replaceChildren();
+    (data || []).forEach(notification => {
+      const row = make("article", "admin-notification-row");
+      row.append(
+        make("strong", null, notification.title),
+        make("small", null, `Para: ${notification.user_id} · ${new Date(notification.created_at).toLocaleString("pt-BR")}`),
+        make("p", null, notification.message),
+        make("span", null, notification.read_at ? "Lida" : "Não lida")
+      );
+      history.appendChild(row);
+    });
+  }
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    send.disabled = true;
+    formMessage.textContent = "Enviando...";
+    try {
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const payload = {
+        user_id: userId.value.trim(),
+        actor_id: user.id,
+        type: "system",
+        title: title.value.trim(),
+        message: message.value.trim(),
+        link: link.value.trim() || null,
+        metadata: {source: "admin_panel"}
+      };
+      const {data, error} = await supabase.from("notifications").insert(payload).select().single();
+      if (error) throw error;
+      await recordAudit({action: "create_notification", entityType: "notification", entityId: String(data.id), afterData: data, reason: "Notificação enviada pelo painel"});
+      form.reset();
+      formMessage.textContent = "Notificação enviada com sucesso.";
+      loadHistory();
+    } catch (error) {
+      formMessage.textContent = error.message || "Não foi possível enviar a notificação.";
+    } finally {
+      send.disabled = false;
+    }
+  });
+  loadHistory();
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -1048,6 +1133,7 @@ function renderModule(key, target) {
   if (key === "logs") return renderLogs(target);
   if (key === "community") return renderCommunity(target);
   if (key === "moderation") return renderReports(target);
+  if (key === "notifications") return renderNotificationsAdmin(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
