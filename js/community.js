@@ -7,6 +7,8 @@ const form = document.getElementById("postForm");
 const input = document.getElementById("postContent");
 
 let usuarioAtual = null;
+let feedRequestId = 0;
+let enviandoPublicacao = false;
 
 async function obterUsuario() {
   const { data, error } = await supabase.auth.getUser();
@@ -93,7 +95,7 @@ async function curtirPublicacao(postId) {
     if (error) throw error;
   }
 
-  await carregarFeed();
+  await carregarFeed(usuarioAtual);
 }
 
 async function enviarComentario(postId, conteudo) {
@@ -116,7 +118,7 @@ async function enviarComentario(postId, conteudo) {
 
   if (error) throw error;
 
-  await carregarFeed();
+  await carregarFeed(usuarioAtual);
 }
 
 async function criarPublicacao(conteudo) {
@@ -147,13 +149,15 @@ async function montarPublicacao(post) {
 
   const card = document.createElement("article");
   card.className = "community-post";
+  card.dataset.postId = post.id;
 
   const cabecalho = document.createElement("div");
   cabecalho.className = "post-header";
 
   const avatar = document.createElement("img");
   avatar.className = "post-avatar";
-  avatar.src = perfil?.avatar_url || "https://placehold.co/80x80?text=Anime";
+  avatar.src = perfil?.avatar_url ||
+    "https://placehold.co/80x80?text=Anime";
   avatar.alt = "Foto de perfil";
   avatar.loading = "lazy";
 
@@ -179,6 +183,7 @@ async function montarPublicacao(post) {
   acoes.className = "post-actions";
 
   const botaoCurtir = document.createElement("button");
+
   const curtiu = curtidas.some(
     item => item.user_id === usuarioAtual?.id
   );
@@ -188,10 +193,14 @@ async function montarPublicacao(post) {
     " (" + curtidas.length + ")";
 
   botaoCurtir.onclick = async () => {
+    botaoCurtir.disabled = true;
+
     try {
       await curtirPublicacao(post.id);
     } catch (error) {
       alert(error.message);
+    } finally {
+      botaoCurtir.disabled = false;
     }
   };
 
@@ -207,7 +216,8 @@ async function montarPublicacao(post) {
   areaComentarios.appendChild(tituloComentarios);
 
   for (const comentario of comentarios) {
-    const perfilComentario = await buscarPerfil(comentario.user_id);
+    const perfilComentario =
+      await buscarPerfil(comentario.user_id);
 
     const item = document.createElement("div");
     item.className = "comment-item";
@@ -243,19 +253,28 @@ async function montarPublicacao(post) {
     botaoComentario
   );
 
-  formularioComentario.onsubmit = async event => {
+  let enviandoComentario = false;
+
+  formularioComentario.addEventListener("submit", async event => {
     event.preventDefault();
 
+    if (enviandoComentario) return;
+
+    enviandoComentario = true;
     botaoComentario.disabled = true;
 
     try {
-      await enviarComentario(post.id, campoComentario.value);
+      await enviarComentario(
+        post.id,
+        campoComentario.value
+      );
     } catch (error) {
       alert(error.message);
     } finally {
+      enviandoComentario = false;
       botaoComentario.disabled = false;
     }
-  };
+  });
 
   areaComentarios.appendChild(formularioComentario);
 
@@ -269,16 +288,18 @@ async function montarPublicacao(post) {
   return card;
 }
 
-export async function carregarFeed() {
+export async function carregarFeed(usuario = usuarioAtual) {
   if (!feed) return;
 
-  feed.replaceChildren();
+  const requestId = ++feedRequestId;
+
+  usuarioAtual = usuario;
+
+  if (message) {
+    message.textContent = "Carregando publicações...";
+  }
 
   try {
-    await obterUsuario();
-
-    message.textContent = "Carregando publicações...";
-
     const { data: posts, error } = await supabase
       .from("posts")
       .select("*")
@@ -287,25 +308,47 @@ export async function carregarFeed() {
 
     if (error) throw error;
 
-    if (!posts.length) {
-      message.textContent =
-        "Ainda não há publicações. Seja o primeiro a publicar!";
+    if (requestId !== feedRequestId) return;
+
+    if (!posts || posts.length === 0) {
+      feed.replaceChildren();
+
+      if (message) {
+        message.textContent =
+          "Ainda não há publicações. Seja o primeiro a publicar!";
+      }
+
       return;
     }
 
+    const fragmento = document.createDocumentFragment();
+
     for (const post of posts) {
       const card = await montarPublicacao(post);
-      feed.appendChild(card);
+
+      if (requestId !== feedRequestId) return;
+
+      fragmento.appendChild(card);
     }
 
-    message.textContent =
-      posts.length + " publicações carregadas.";
+    if (requestId !== feedRequestId) return;
+
+    feed.replaceChildren(fragmento);
+
+    if (message) {
+      message.textContent =
+        posts.length + " publicações carregadas.";
+    }
 
   } catch (error) {
-    message.textContent =
-      "Não foi possível carregar a comunidade.";
+    if (requestId !== feedRequestId) return;
 
-    console.error(error);
+    if (message) {
+      message.textContent =
+        "Não foi possível carregar a comunidade.";
+    }
+
+    console.error("Erro ao carregar comunidade:", error);
   }
 }
 
@@ -313,26 +356,35 @@ if (form) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
+    if (enviandoPublicacao) return;
+
+    enviandoPublicacao = true;
+
     const botao = form.querySelector("button");
-    botao.disabled = true;
+
+    if (botao) botao.disabled = true;
 
     try {
       await obterUsuario();
       await criarPublicacao(input.value);
 
       input.value = "";
-      await carregarFeed();
+
+      await carregarFeed(usuarioAtual);
 
     } catch (error) {
       alert(error.message);
     } finally {
-      botao.disabled = false;
+      enviandoPublicacao = false;
+
+      if (botao) botao.disabled = false;
     }
   });
 }
 
-supabase.auth.onAuthStateChange(() => {
-  carregarFeed();
+// Inicialização centralizada pela autenticação.
+supabase.auth.onAuthStateChange((_event, session) => {
+  queueMicrotask(() => {
+    carregarFeed(session?.user ?? null);
+  });
 });
-
-carregarFeed();
