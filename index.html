@@ -745,6 +745,7 @@ function mostrarPagina(id) {
 }
 
 function atualizarMetaArtigo(title = "ListAnime — Sua comunidade de animes", description = "ListAnime — sua comunidade de animes, notícias e artigos.", image = "") {
+  atualizarDadosEstruturados();
   document.title = title;
   const descriptionMeta = document.querySelector('meta[name="description"]');
   const ogTitle = document.querySelector('meta[property="og:title"]');
@@ -764,6 +765,25 @@ function atualizarMetaArtigo(title = "ListAnime — Sua comunidade de animes", d
   if (twitterImage) twitterImage.content = image;
 }
 
+function atualizarDadosEstruturados(article = null) {
+  document.getElementById("siteArticleJsonLd")?.remove();
+  if (!article) return;
+  const script = document.createElement("script");
+  script.id = "siteArticleJsonLd";
+  script.type = "application/ld+json";
+  script.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: article.title,
+    description: article.excerpt || article.content?.slice(0, 160) || "Notícias e artigos do ListAnime.",
+    datePublished: article.published_at,
+    mainEntityOfPage: window.location.href,
+    image: article.cover_url ? [article.cover_url] : undefined,
+    publisher: {"@type": "Organization", name: "ListAnime"}
+  });
+  document.head.appendChild(script);
+}
+
 async function carregarArtigoPublico(slug) {
   const page = document.getElementById("artigoDetalhes");
   if (!page) return;
@@ -781,6 +801,7 @@ async function carregarArtigoPublico(slug) {
     .maybeSingle();
   if (error || !article) {
     atualizarMetaArtigo("Notícia não encontrada — ListAnime", "A notícia solicitada não foi encontrada ou ainda não foi publicada.");
+    atualizarDadosEstruturados();
     page.replaceChildren();
     const message = document.createElement("p");
     message.className = "detail-status";
@@ -789,6 +810,7 @@ async function carregarArtigoPublico(slug) {
     return;
   }
   atualizarMetaArtigo(`${article.title} — ListAnime`, article.excerpt || article.content?.slice(0, 160) || "Notícias e artigos do ListAnime.", article.cover_url || "");
+  atualizarDadosEstruturados(article);
   const articlePage = document.createElement("article");
   articlePage.className = "article-detail-page";
   const back = document.createElement("button");
