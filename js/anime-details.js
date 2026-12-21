@@ -14,6 +14,14 @@ const translations = {
     status: "Status",
     year: "Ano",
     genres: "Gêneros",
+    information: "Informações",
+    statistics: "Estatísticas",
+    type: "Tipo",
+    duration: "Duração",
+    source: "Fonte",
+    studios: "Estúdios",
+    popularity: "Popularidade",
+    favorites: "Favoritos",
     synopsis: "Sinopse",
     unavailable: "Não disponível",
     noDescription: "Sinopse não disponível.",
@@ -28,6 +36,14 @@ const translations = {
     status: "Status",
     year: "Year",
     genres: "Genres",
+    information: "Information",
+    statistics: "Statistics",
+    type: "Type",
+    duration: "Duration",
+    source: "Source",
+    studios: "Studios",
+    popularity: "Popularity",
+    favorites: "Favorites",
     synopsis: "Synopsis",
     unavailable: "Unavailable",
     noDescription: "Synopsis unavailable.",
@@ -42,6 +58,14 @@ const translations = {
     status: "ステータス",
     year: "年",
     genres: "ジャンル",
+    information: "情報",
+    statistics: "統計",
+    type: "タイプ",
+    duration: "放送時間",
+    source: "原作",
+    studios: "制作会社",
+    popularity: "人気度",
+    favorites: "お気に入り",
     synopsis: "あらすじ",
     unavailable: "情報なし",
     noDescription: "あらすじはありません。",
@@ -56,6 +80,14 @@ const translations = {
     status: "Estado",
     year: "Año",
     genres: "Géneros",
+    information: "Información",
+    statistics: "Estadísticas",
+    type: "Tipo",
+    duration: "Duración",
+    source: "Fuente",
+    studios: "Estudios",
+    popularity: "Popularidad",
+    favorites: "Favoritos",
     synopsis: "Sinopsis",
     unavailable: "No disponible",
     noDescription: "Sinopsis no disponible.",
@@ -164,11 +196,18 @@ async function carregarDetalhes(id) {
         id
         title { romaji english native userPreferred }
         description(asHtml: false)
+        type
+        format
         episodes
+        duration
         averageScore
+        popularity
+        favourites
         status
+        source
         seasonYear
         genres
+        studios { nodes { name } }
         coverImage { extraLarge large }
       }
     }
@@ -206,10 +245,50 @@ async function carregarDetalhes(id) {
     const genres = criarElemento("p", "anime-detail-genres");
     genres.textContent = `${t.genres}: ${anime.genres?.length ? anime.genres.join(", ") : t.unavailable}`;
 
+    const informationTitle = criarElemento("h2", null, t.information);
+    const information = criarElemento("div", "anime-detail-panel");
+    [
+      [t.type, anime.format || anime.type],
+      [t.duration, anime.duration ? `${anime.duration} min` : null],
+      [t.source, anime.source],
+      [t.studios, anime.studios?.nodes?.map(studio => studio.name).join(", ")]
+    ].forEach(([label, value]) => {
+      const item = criarElemento("p", "anime-detail-item");
+      item.append(
+        criarElemento("strong", null, `${label}: `),
+        document.createTextNode(texto(value, t.unavailable))
+      );
+      information.appendChild(item);
+    });
+
+    const statisticsTitle = criarElemento("h2", null, t.statistics);
+    const statistics = criarElemento("div", "anime-detail-panel");
+    [
+      [t.score, anime.averageScore],
+      [t.popularity, anime.popularity],
+      [t.favorites, anime.favourites]
+    ].forEach(([label, value]) => {
+      const item = criarElemento("p", "anime-detail-item");
+      item.append(
+        criarElemento("strong", null, `${label}: `),
+        document.createTextNode(texto(value, t.unavailable))
+      );
+      statistics.appendChild(item);
+    });
+
     const synopsisTitle = criarElemento("h2", null, t.synopsis);
     const synopsis = criarElemento("p", "anime-detail-description", anime.description || t.noDescription);
 
-    content.append(meta, genres, synopsisTitle, synopsis);
+    content.append(
+      meta,
+      genres,
+      informationTitle,
+      information,
+      statisticsTitle,
+      statistics,
+      synopsisTitle,
+      synopsis
+    );
     wrapper.append(image, content);
     area.append(back, wrapper);
   } catch (error) {
