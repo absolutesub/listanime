@@ -825,7 +825,9 @@ async function carregarArtigoPublico(slug) {
   heading.textContent = article.title;
   const date = document.createElement("p");
   date.className = "article-detail-date";
-  date.textContent = new Date(article.published_at).toLocaleDateString("pt-BR");
+  const wordCount = (article.content || "").trim().split(/\s+/).filter(Boolean).length;
+  const readingMinutes = Math.max(1, Math.ceil(wordCount / 200));
+  date.textContent = `${new Date(article.published_at).toLocaleDateString("pt-BR")} · ${readingMinutes} min de leitura`;
   articlePage.append(back, heading, date);
   if (article.cover_url) {
     const image = document.createElement("img");
