@@ -1047,6 +1047,85 @@ async function renderNotificationsAdmin(target) {
   loadHistory();
 }
 
+async function renderListsAdmin(target) {
+  target.append(
+    make("p", "admin-module-kicker", "CATÁLOGO PESSOAL"),
+    make("h2", "admin-module-title", "Listas pessoais"),
+    make("p", "admin-module-description", "Consulte o progresso dos usuários sem editar ou remover registros das listas.")
+  );
+  const toolbar = make("div", "admin-users-toolbar");
+  const search = document.createElement("input");
+  search.className = "admin-user-search";
+  search.type = "search";
+  search.placeholder = "Pesquisar por usuário, UUID ou ID do anime...";
+  const statusFilter = document.createElement("select");
+  statusFilter.className = "admin-log-filter";
+  [["", "Todos os status"], ["WATCHING", "Assistindo"], ["COMPLETED", "Concluído"], ["PLANNING", "Planejado"], ["PAUSED", "Pausado"], ["DROPPED", "Abandonado"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    statusFilter.appendChild(option);
+  });
+  const reload = make("button", null, "Atualizar");
+  reload.type = "button";
+  toolbar.append(search, statusFilter, reload);
+  const status = make("p", "admin-message", "Carregando listas...");
+  const list = make("div", "admin-lists-list");
+  target.append(toolbar, status, list);
+  let entries = [];
+  let profiles = new Map();
+  async function loadLists() {
+    reload.disabled = true;
+    list.replaceChildren();
+    try {
+      const {data, error} = await supabase.from("anime_list").select("id, user_id, anime_id, status, score, episodes_watched, created_at, updated_at").order("updated_at", {ascending: false}).limit(500);
+      if (error) throw error;
+      entries = data || [];
+      const ids = [...new Set(entries.map(entry => entry.user_id).filter(Boolean))];
+      if (ids.length) {
+        const profileResult = await supabase.from("profiles").select("id, username, display_name").in("id", ids);
+        if (profileResult.error) throw profileResult.error;
+        profiles = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
+      }
+      drawLists();
+    } catch (error) {
+      status.textContent = `Não foi possível carregar as listas: ${error.message || "erro desconhecido"}`;
+    } finally {
+      reload.disabled = false;
+    }
+  }
+  function drawLists() {
+    const term = search.value.trim().toLowerCase();
+    const filtered = entries.filter(entry => {
+      const profile = profiles.get(entry.user_id);
+      const searchable = [entry.user_id, entry.anime_id, profile?.username, profile?.display_name].filter(Boolean).join(" ").toLowerCase();
+      return (!term || searchable.includes(term)) && (!statusFilter.value || entry.status === statusFilter.value);
+    });
+    list.replaceChildren();
+    status.textContent = `${filtered.length} registro${filtered.length === 1 ? "" : "s"} encontrado${filtered.length === 1 ? "" : "s"}.`;
+    if (!filtered.length) {
+      list.appendChild(make("div", "admin-panel-card", "Nenhum registro encontrado."));
+      return;
+    }
+    filtered.forEach(entry => {
+      const profile = profiles.get(entry.user_id);
+      const row = make("article", "admin-list-row");
+      row.append(
+        make("strong", null, profile?.display_name || profile?.username || "Usuário"),
+        make("small", null, `Usuário: ${entry.user_id}`),
+        make("span", null, `AniList #${entry.anime_id} · Status: ${entry.status}`),
+        make("span", null, `Nota: ${entry.score ?? "Não avaliado"} · Episódios: ${entry.episodes_watched ?? 0}`),
+        make("small", null, `Atualizado: ${new Date(entry.updated_at || entry.created_at).toLocaleString("pt-BR")}`)
+      );
+      list.appendChild(row);
+    });
+  }
+  search.addEventListener("input", drawLists);
+  statusFilter.addEventListener("change", drawLists);
+  reload.addEventListener("click", loadLists);
+  loadLists();
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -1134,6 +1213,7 @@ function renderModule(key, target) {
   if (key === "community") return renderCommunity(target);
   if (key === "moderation") return renderReports(target);
   if (key === "notifications") return renderNotificationsAdmin(target);
+  if (key === "lists") return renderListsAdmin(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
