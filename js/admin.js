@@ -42,6 +42,16 @@ async function loadSettings() {
   };
 }
 
+function defaultSettings() {
+  return {
+    id: "default",
+    site_name: "ListAnime",
+    primary_color: "#8b5cf6",
+    secondary_color: "#c4a5fd",
+    background_color: "#100d1c"
+  };
+}
+
 function createFileField(id, label, currentUrl) {
   const wrapper = make("label", "admin-file-field");
   wrapper.htmlFor = id;
@@ -91,7 +101,12 @@ async function renderAdminPage() {
     return;
   }
 
-  currentSettings = await loadSettings();
+  try {
+    currentSettings = await loadSettings();
+  } catch (error) {
+    console.error("Não foi possível ler site_settings:", error);
+    currentSettings = defaultSettings();
+  }
   const area = make("section", "admin-page");
   area.id = "adminPage";
   area.append(
