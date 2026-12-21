@@ -101,18 +101,32 @@ export async function adicionarAnime(animeId, status) {
 }
 
 // BUSCAR MINHA LISTA
+// BUSCAR MINHA LISTA
 export async function buscarMinhaLista() {
   const user = await obterUsuario();
 
-  const { data, error } = await supabase
-    .from("anime_list")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+  const tamanhoPagina = 500;
+  const listaCompleta = [];
 
-  if (error) throw error;
+  for (let inicio = 0; ; inicio += tamanhoPagina) {
+    const { data, error } = await supabase
+      .from("anime_list")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(inicio, inicio + tamanhoPagina - 1);
 
-  return data || [];
+    if (error) throw error;
+
+    listaCompleta.push(...(data || []));
+
+    if (!data || data.length < tamanhoPagina) {
+      break;
+    }
+  }
+
+  return listaCompleta;
 }
 
 // ATUALIZAR ANIME
