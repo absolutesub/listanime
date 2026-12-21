@@ -540,13 +540,14 @@ const ANILIST_TIMEOUT_MS = 15000;
 
 async function carregarConteudoPublico() {
   try {
-    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "footer"]);
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "seo", "footer"]);
     if (error) return;
     const content = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
     const hero = content.get("home_hero");
     const catalog = content.get("catalog");
     const myList = content.get("my_list");
     const community = content.get("community");
+    const seo = content.get("seo");
     const footer = content.get("footer");
     if (hero?.title) document.getElementById("homeHeroTitle").textContent = hero.title;
     if (hero?.description) document.getElementById("homeHeroDescription").textContent = hero.description;
@@ -559,6 +560,16 @@ async function carregarConteudoPublico() {
     if (catalog?.title) document.getElementById("catalogTitle").textContent = catalog.title;
     if (myList?.title) document.getElementById("myListTitle").textContent = myList.title;
     if (community?.title) document.getElementById("communityTitle").textContent = community.title;
+    if (seo?.title) document.title = seo.title;
+    if (seo?.description) {
+      let meta = document.querySelector('meta[name="description"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "description";
+        document.head.appendChild(meta);
+      }
+      meta.content = seo.description;
+    }
     if (footer?.copyright) document.getElementById("siteFooterCopyright").textContent = footer.copyright;
     if (footer?.languages) document.getElementById("siteFooterLanguages").textContent = footer.languages;
   } catch (error) {
