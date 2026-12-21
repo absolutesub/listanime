@@ -685,7 +685,8 @@ document.getElementById("searchForm")
 document.querySelector('a[href="#inicio"]')
   .addEventListener("click", event => {
     event.preventDefault();
-    window.location.assign("/#inicio");
+    window.location.hash = "inicio";
+    window.location.reload();
   });
 // INICIALIZAÇÃO E AUTENTICAÇÃO
 supabase.auth.onAuthStateChange((_event, session) => {
