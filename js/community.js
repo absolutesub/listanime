@@ -64,42 +64,60 @@ async function carregarComentarios(postId) {
   return data || [];
 }
 
+
 async function curtirPublicacao(postId) {
   if (!usuarioAtual) {
     alert("Entre na sua conta para curtir.");
     return;
   }
 
-  const { data: existente, error: buscaError } = await supabase
-    .from("post_likes")
-    .select("post_id")
-    .eq("post_id", postId)
-    .eq("user_id", usuarioAtual.id)
-    .maybeSingle();
-
-  if (buscaError) throw buscaError;
-
-  if (existente) {
-    const { error } = await supabase
-      .from("post_likes")
-      .delete()
-      .eq("post_id", postId)
-      .eq("user_id", usuarioAtual.id);
-
-    if (error) throw error;
-  } else {
-    const { error } = await supabase
-      .from("post_likes")
-      .insert({
-        post_id: postId,
-        user_id: usuarioAtual.id
-      });
-
-    if (error) throw error;
+  if (curtidasEmAndamento.has(postId)) {
+    return;
   }
 
-  await carregarFeed(usuarioAtual);
+  curtidasEmAndamento.add(postId);
+
+  try {
+    const usuarioId = usuarioAtual.id;
+
+    const { data: existente, error: buscaError } = await supabase
+      .from("post_likes")
+      .select("post_id")
+      .eq("post_id", postId)
+      .eq("user_id", usuarioId)
+      .maybeSingle();
+
+    if (buscaError) throw buscaError;
+
+    if (existente) {
+      const { error } = await supabase
+        .from("post_likes")
+        .delete()
+        .eq("post_id", postId)
+        .eq("user_id", usuarioId);
+
+      if (error) throw error;
+    } else {
+      const { error } = await supabase
+        .from("post_likes")
+        .insert({
+          post_id: postId,
+          user_id: usuarioId
+        });
+
+      // Outra aba pode ter inserido a curtida primeiro.
+      if (error && error.code !== "23505") {
+        throw error;
+      }
+    }
+
+    await carregarFeed(usuarioAtual);
+
+  } finally {
+    curtidasEmAndamento.delete(postId);
+  }
 }
+
 
 async function enviarComentario(postId, conteudo) {
   if (!usuarioAtual) {
