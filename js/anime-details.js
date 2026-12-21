@@ -164,7 +164,7 @@ function texto(valor, fallback) {
     : String(valor);
 }
 
-function criarElemento(tag, className, content) {
+function el(tag, className, content) {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (content !== undefined) element.textContent = content;
@@ -188,7 +188,7 @@ async function carregarDetalhes(id) {
   area.replaceChildren();
   area.hidden = false;
   mostrarEstruturaDetalhes(true);
-  area.appendChild(criarElemento("p", "detail-status", t.loading));
+  area.appendChild(el("p", "detail-status", t.loading));
 
   const query = `
     query ($id: Int) {
@@ -219,7 +219,7 @@ async function carregarDetalhes(id) {
     if (!anime) throw new Error(t.animeNotFound);
 
     area.replaceChildren();
-    const back = criarElemento("button", "detail-back", t.back);
+    const back = el("button", "detail-back", t.back);
     back.type = "button";
     back.addEventListener("click", () => {
       window.location.hash = "catalogo";
@@ -231,10 +231,10 @@ async function carregarDetalhes(id) {
     image.alt = escolherTitulo(anime.title, idioma);
     image.loading = "lazy";
 
-    const content = criarElemento("div", "anime-detail-content");
-    content.appendChild(criarElemento("h1", "anime-detail-title", escolherTitulo(anime.title, idioma)));
+    const content = el("div", "anime-detail-content");
+    content.appendChild(el("h1", "anime-detail-title", escolherTitulo(anime.title, idioma)));
 
-    const meta = criarElemento("p", "anime-detail-meta");
+    const meta = el("p", "anime-detail-meta");
     meta.textContent = [
       `${t.episodes}: ${texto(anime.episodes, t.unavailable)}`,
       `${t.score}: ${texto(anime.averageScore, t.unavailable)}`,
@@ -242,42 +242,42 @@ async function carregarDetalhes(id) {
       `${t.year}: ${texto(anime.seasonYear, t.unavailable)}`
     ].join(" · ");
 
-    const genres = criarElemento("p", "anime-detail-genres");
+    const genres = el("p", "anime-detail-genres");
     genres.textContent = `${t.genres}: ${anime.genres?.length ? anime.genres.join(", ") : t.unavailable}`;
 
-    const informationTitle = criarElemento("h2", null, t.information);
-    const information = criarElemento("div", "anime-detail-panel");
+    const informationTitle = el("h2", null, t.information);
+    const information = el("div", "anime-detail-panel");
     [
       [t.type, anime.format || anime.type],
       [t.duration, anime.duration ? `${anime.duration} min` : null],
       [t.source, anime.source],
       [t.studios, anime.studios?.nodes?.map(studio => studio.name).join(", ")]
     ].forEach(([label, value]) => {
-      const item = criarElemento("p", "anime-detail-item");
+      const item = el("p", "anime-detail-item");
       item.append(
-        criarElemento("strong", null, `${label}: `),
+        el("strong", null, `${label}: `),
         document.createTextNode(texto(value, t.unavailable))
       );
       information.appendChild(item);
     });
 
-    const statisticsTitle = criarElemento("h2", null, t.statistics);
-    const statistics = criarElemento("div", "anime-detail-panel");
+    const statisticsTitle = el("h2", null, t.statistics);
+    const statistics = el("div", "anime-detail-panel");
     [
       [t.score, anime.averageScore],
       [t.popularity, anime.popularity],
       [t.favorites, anime.favourites]
     ].forEach(([label, value]) => {
-      const item = criarElemento("p", "anime-detail-item");
+      const item = el("p", "anime-detail-item");
       item.append(
-        criarElemento("strong", null, `${label}: `),
+        el("strong", null, `${label}: `),
         document.createTextNode(texto(value, t.unavailable))
       );
       statistics.appendChild(item);
     });
 
-    const synopsisTitle = criarElemento("h2", null, t.synopsis);
-    const synopsis = criarElemento("p", "anime-detail-description", anime.description || t.noDescription);
+    const synopsisTitle = el("h2", null, t.synopsis);
+    const synopsis = el("p", "anime-detail-description", anime.description || t.noDescription);
 
     content.append(
       meta,
@@ -294,8 +294,8 @@ async function carregarDetalhes(id) {
   } catch (error) {
     console.error(error);
     area.replaceChildren();
-    const message = criarElemento("p", "detail-status", t.error);
-    const back = criarElemento("button", "detail-back", t.back);
+    const message = el("p", "detail-status", t.error);
+    const back = el("button", "detail-back", t.back);
     back.type = "button";
     back.addEventListener("click", () => {
       window.location.hash = "catalogo";
