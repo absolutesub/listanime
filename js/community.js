@@ -64,7 +64,18 @@ async function carregarComentarios(postId) {
 
   if (error) throw error;
 
-  return data || [];
+  const visibilityResults = await Promise.all(
+    (data || []).map(comment =>
+      supabase.rpc("is_community_comment_visible", {
+        target_comment_id: String(comment.id)
+      })
+    )
+  );
+  visibilityResults.forEach(result => {
+    if (result.error) throw result.error;
+  });
+
+  return (data || []).filter((_comment, index) => visibilityResults[index].data !== false);
 }
 
 
