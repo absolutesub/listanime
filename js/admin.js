@@ -558,12 +558,23 @@ async function renderLogs(target) {
     option.textContent = label;
     entityFilter.appendChild(option);
   });
+  const fromDate = document.createElement("input");
+  fromDate.type = "date";
+  fromDate.className = "admin-log-filter";
+  fromDate.title = "Data inicial";
+  const toDate = document.createElement("input");
+  toDate.type = "date";
+  toDate.className = "admin-log-filter";
+  toDate.title = "Data final";
   const reload = make("button", null, "Atualizar");
   reload.type = "button";
-  toolbar.append(actionFilter, entityFilter, reload);
+  const exportButton = make("button", null, "Exportar CSV");
+  exportButton.type = "button";
+  toolbar.append(actionFilter, entityFilter, fromDate, toDate, reload, exportButton);
   const status = make("p", "admin-message", "Carregando histórico...");
   const list = make("div", "admin-log-list");
   target.append(toolbar, status, list);
+  let currentLogs = [];
   async function loadLogs() {
     reload.disabled = true;
     list.replaceChildren();
@@ -571,8 +582,11 @@ async function renderLogs(target) {
       let query = supabase.from("admin_audit_logs").select("id, actor_id, action, entity_type, entity_id, before_data, after_data, reason, created_at").order("created_at", {ascending: false}).limit(100);
       if (actionFilter.value) query = query.eq("action", actionFilter.value);
       if (entityFilter.value) query = query.eq("entity_type", entityFilter.value);
+      if (fromDate.value) query = query.gte("created_at", `${fromDate.value}T00:00:00.000Z`);
+      if (toDate.value) query = query.lt("created_at", `${toDate.value}T23:59:59.999Z`);
       const {data, error} = await query;
       if (error) throw error;
+      currentLogs = data || [];
       status.textContent = `${data.length} registro${data.length === 1 ? "" : "s"} encontrado${data.length === 1 ? "" : "s"}.`;
       if (!data.length) {
         list.appendChild(make("div", "admin-panel-card", "Nenhuma ação registrada ainda."));
@@ -602,7 +616,25 @@ async function renderLogs(target) {
   }
   actionFilter.addEventListener("change", loadLogs);
   entityFilter.addEventListener("change", loadLogs);
+  fromDate.addEventListener("change", loadLogs);
+  toDate.addEventListener("change", loadLogs);
   reload.addEventListener("click", loadLogs);
+  exportButton.addEventListener("click", () => {
+    if (!currentLogs.length) {
+      status.textContent = "Não há registros para exportar.";
+      return;
+    }
+    const escapeCsv = value => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const header = ["id", "actor_id", "action", "entity_type", "entity_id", "reason", "created_at"];
+    const rows = currentLogs.map(log => [log.id, log.actor_id, log.action, log.entity_type, log.entity_id, log.reason, log.created_at]);
+    const csv = [header, ...rows].map(row => row.map(escapeCsv).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], {type: "text/csv;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `listanime-auditoria-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  });
   loadLogs();
 }
 
