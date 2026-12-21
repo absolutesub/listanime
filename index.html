@@ -285,6 +285,11 @@ main{padding:35px 6%}
 .admin-form>label:not(.admin-file-field){font-weight:bold;color:#ddd;margin-top:8px}
 .admin-form input:not([type="color"]){padding:11px;border:0;border-radius:7px;background:#fff;color:#222}
 .admin-form input[type="color"]{width:70px;height:42px;padding:3px;border:0;border-radius:7px}
+.admin-articles-list{display:grid;gap:12px;margin-top:14px}
+.admin-article-row{display:grid;gap:8px;padding:16px;background:#1d182b;border:1px solid #3b2e51;border-radius:10px}
+.admin-article-row strong{color:#f2edf8;font-size:16px}
+.admin-article-row small{color:#a99db8;overflow-wrap:anywhere}
+.admin-article-row p{margin:0;color:#d4cadd;line-height:1.45}
 .admin-file-field{display:grid;gap:8px;padding:14px;background:#292238;border-radius:9px;color:#ddd;margin-top:8px}
 .admin-file-field input{color:#ddd}
 .admin-logo-preview{max-width:220px;max-height:70px;object-fit:contain;background:#100d1c;border-radius:7px;padding:8px}
@@ -376,6 +381,7 @@ main{padding:35px 6%}
 .post-actions button{padding:10px 15px}
 .post-actions button+button{margin-left:8px}.comment-report-button{margin-top:10px;padding:6px 9px;background:transparent;color:#c4a5fd;border:1px solid #4b3a6c;border-radius:7px;font-size:11px;cursor:pointer}.comment-report-button:hover{background:#352750}
 .notifications-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.notifications-list{display:grid;gap:10px;max-width:820px}.notification-item{display:grid;gap:7px;padding:16px;background:#1d182b;border:1px solid #3b2e51;border-radius:10px}.notification-item p{color:#d4cadd;line-height:1.5}.notification-item small{color:#9c91aa}.notification-item a{color:#c4a5fd}.notification-item button{justify-self:start;padding:8px 11px;font-size:12px}.notification-unread{border-color:#8b5cf6;box-shadow:0 0 0 1px rgba(139,92,246,.15)}
+.articles-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.article-card{padding:18px;background:#1d182b;border:1px solid #3b2e51;border-radius:12px}.article-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;margin-bottom:12px}.article-card p{color:#cfc5da;line-height:1.5;margin-top:8px}.article-card small{color:#9c91aa}
 .post-comments{
   border-top:1px solid #393047;
   padding-top:15px;
@@ -433,6 +439,7 @@ footer{
     <a href="#catalogo">Animes</a>
     <a href="#minhaLista">Minha Lista</a>
     <a href="#comunidade">Comunidade</a>
+    <a href="#noticias">Notícias</a>
     <a href="#notificacoes">Notificações <span id="notificationsBadge" class="notifications-badge" hidden>0</span></a>
     <a href="#admin" id="adminLink" hidden>Administração</a>
   </nav>
@@ -504,6 +511,11 @@ footer{
     <button id="markAllNotifications" type="button">Marcar todas como lidas</button>
   </div>
   <div id="notificationsList" class="notifications-list"></div>
+</section>
+<section id="noticias" hidden>
+  <h2 class="section-title">Notícias e artigos</h2>
+  <p id="articlesStatus">Carregando artigos...</p>
+  <div id="articlesList" class="articles-list"></div>
 </section>
 <section id="adminMount" hidden aria-live="polite"></section>
 <footer>
@@ -713,11 +725,39 @@ async function loadCurrentSeason() {
 }
 
 function mostrarPagina(id) {
-  ["homeTemporada", "catalogo", "minhaLista", "comunidade", "notificacoes"].forEach(sectionId => {
+  ["homeTemporada", "catalogo", "minhaLista", "comunidade", "notificacoes", "noticias"].forEach(sectionId => {
     const section = document.getElementById(sectionId);
     if (section) section.hidden = sectionId !== id;
   });
   document.getElementById("animeDetalhes")?.setAttribute("hidden", "");
+}
+
+async function carregarArtigosPublicos() {
+  const list = document.getElementById("articlesList");
+  const status = document.getElementById("articlesStatus");
+  if (!list || !status) return;
+  const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, cover_url, published_at").eq("status", "published").order("published_at", {ascending: false}).limit(30);
+  if (error) {
+    status.textContent = "Não foi possível carregar as notícias.";
+    return;
+  }
+  list.replaceChildren();
+  status.textContent = data?.length ? `${data.length} artigo${data.length === 1 ? "" : "s"} publicado${data.length === 1 ? "" : "s"}.` : "Nenhum artigo publicado ainda.";
+  (data || []).forEach(article => {
+    const card = document.createElement("article");
+    card.className = "article-card";
+    if (article.cover_url) {
+      const image = document.createElement("img"); image.src = article.cover_url; image.alt = article.title; image.loading = "lazy"; card.appendChild(image);
+    }
+    const heading = document.createElement("h3");
+    const date = document.createElement("small");
+    const excerpt = document.createElement("p");
+    heading.textContent = article.title;
+    date.textContent = new Date(article.published_at).toLocaleDateString("pt-BR");
+    excerpt.textContent = article.excerpt || article.content.slice(0, 180);
+    card.append(heading, date, excerpt);
+    list.appendChild(card);
+  });
 }
 // CATÁLOGO
 async function loadAnime(search = "", append = false) {
@@ -1053,6 +1093,14 @@ document.querySelector('a[href="#notificacoes"]')
     window.location.hash = "notificacoes";
   });
 
+document.querySelector('a[href="#noticias"]')
+  .addEventListener("click", event => {
+    event.preventDefault();
+    mostrarPagina("noticias");
+    window.location.hash = "noticias";
+    carregarArtigosPublicos();
+  });
+
 function sincronizarPaginaPelaRota() {
   const rota = window.location.hash;
   if (rota === "#catalogo") {
@@ -1063,6 +1111,9 @@ function sincronizarPaginaPelaRota() {
     mostrarPagina("comunidade");
   } else if (rota === "#notificacoes") {
     mostrarPagina("notificacoes");
+  } else if (rota === "#noticias") {
+    mostrarPagina("noticias");
+    carregarArtigosPublicos();
   } else if (rota === "#inicio" || !rota) {
     mostrarPagina("homeTemporada");
   }
