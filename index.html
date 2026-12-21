@@ -186,8 +186,17 @@ main{padding:35px 6%}
 }
 .anime-detail-item{color:#ddd;line-height:1.5}
 .anime-detail-item strong{color:#c4b5fd}
+.anime-detail-alternatives{color:#b8accb;line-height:1.5;margin-bottom:14px}
+.detail-section{max-width:950px;margin:24px auto 0}
+.detail-section-title{font-size:22px;margin:0 0 14px}
 .anime-detail-description{color:#ddd;line-height:1.7;white-space:pre-line}
 .detail-status{color:#c4b5fd;margin-bottom:18px}
+.related-grid,.characters-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:14px}
+.related-card,.character-card{display:flex;flex-direction:column;gap:7px;color:#fff;text-decoration:none;background:#1d182b;border-radius:10px;padding:10px}
+.related-card:hover{background:#292238}
+.related-card img,.character-card img{width:100%;height:180px;object-fit:cover;border-radius:7px;background:#302641}
+.related-card small,.character-card small{color:#c4b5fd}
+.character-card strong,.character-card small,.related-card strong,.related-card small{overflow-wrap:anywhere}
 @media(max-width:700px){
   .anime-detail-card{grid-template-columns:1fr}
   .anime-detail-card img{max-height:420px}
