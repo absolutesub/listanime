@@ -1268,9 +1268,12 @@ async function renderContentAdmin(target) {
   form.className = "admin-form admin-panel-card";
   const heroTitle = document.createElement("input");
   const heroDescription = document.createElement("textarea");
+  const catalogTitle = document.createElement("input");
+  const listTitle = document.createElement("input");
+  const communityTitle = document.createElement("input");
   const footerCopyright = document.createElement("input");
   const footerLanguages = document.createElement("input");
-  [["Título principal", heroTitle], ["Descrição principal", heroDescription], ["Texto do rodapé", footerCopyright], ["Idiomas do rodapé", footerLanguages]].forEach(([label, field]) => {
+  [["Título principal", heroTitle], ["Descrição principal", heroDescription], ["Título do catálogo", catalogTitle], ["Título da Minha Lista", listTitle], ["Título da Comunidade", communityTitle], ["Texto do rodapé", footerCopyright], ["Idiomas do rodapé", footerLanguages]].forEach(([label, field]) => {
     form.appendChild(make("label", null, label));
     field.required = true;
     field.maxLength = 500;
@@ -1283,12 +1286,16 @@ async function renderContentAdmin(target) {
   target.appendChild(form);
   let original = {};
   try {
-    const {data, error} = await supabase.from("site_content").select("content_key, content_value, updated_at").in("content_key", ["home_hero", "footer"]);
+    const keys = ["home_hero", "catalog", "my_list", "community", "footer"];
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value, updated_at").in("content_key", keys);
     if (error) throw error;
     const byKey = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
-    original = {home_hero: byKey.get("home_hero") || {}, footer: byKey.get("footer") || {}};
+    original = Object.fromEntries(keys.map(key => [key, byKey.get(key) || {}]));
     heroTitle.value = original.home_hero.title || "";
     heroDescription.value = original.home_hero.description || "";
+    catalogTitle.value = original.catalog.title || "Animes em destaque";
+    listTitle.value = original.my_list.title || "Minha Lista";
+    communityTitle.value = original.community.title || "Comunidade ListAnime 🌎";
     footerCopyright.value = original.footer.copyright || "";
     footerLanguages.value = original.footer.languages || "";
     message.textContent = "Conteúdo carregado.";
@@ -1304,11 +1311,14 @@ async function renderContentAdmin(target) {
       if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
       const updates = [
         {content_key: "home_hero", content_value: {title: heroTitle.value.trim(), description: heroDescription.value.trim()}, updated_by: user.id},
+        {content_key: "catalog", content_value: {title: catalogTitle.value.trim()}, updated_by: user.id},
+        {content_key: "my_list", content_value: {title: listTitle.value.trim()}, updated_by: user.id},
+        {content_key: "community", content_value: {title: communityTitle.value.trim()}, updated_by: user.id},
         {content_key: "footer", content_value: {copyright: footerCopyright.value.trim(), languages: footerLanguages.value.trim()}, updated_by: user.id}
       ];
       const {data, error} = await supabase.from("site_content").upsert(updates).select();
       if (error) throw error;
-      await recordAudit({action: "update", entityType: "site_content", entityId: "home_hero,footer", beforeData: original, afterData: data, reason: "Conteúdo público atualizado"});
+      await recordAudit({action: "update", entityType: "site_content", entityId: "home_hero,catalog,my_list,community,footer", beforeData: original, afterData: data, reason: "Conteúdo público atualizado"});
       message.textContent = "Conteúdo salvo. Recarregue a página pública para visualizar.";
     } catch (error) {
       message.textContent = error.message || "Não foi possível salvar o conteúdo.";
