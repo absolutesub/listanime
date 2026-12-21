@@ -1389,6 +1389,89 @@ async function renderContentAdmin(target) {
       save.disabled = false;
     }
   });
+  renderArticlesAdmin(target);
+}
+
+async function renderArticlesAdmin(target) {
+  target.append(
+    make("h3", null, "Notícias e artigos"),
+    make("p", "admin-module-description", "Crie rascunhos, publique artigos e arquive conteúdos editoriais.")
+  );
+  const form = document.createElement("form");
+  form.className = "admin-form admin-panel-card";
+  const title = document.createElement("input");
+  const slug = document.createElement("input");
+  const excerpt = document.createElement("textarea");
+  const content = document.createElement("textarea");
+  const cover = document.createElement("input");
+  cover.type = "file";
+  cover.accept = allowedTypes.join(",");
+  const statusField = document.createElement("select");
+  [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    statusField.appendChild(option);
+  });
+  [["Título", title], ["Slug", slug], ["Resumo", excerpt], ["Conteúdo", content]].forEach(([label, field]) => {
+    form.append(make("label", null, label), field);
+    field.required = label !== "Resumo";
+    field.maxLength = label === "Conteúdo" ? 20000 : 500;
+  });
+  form.append(make("label", "admin-file-field", "Capa opcional"), cover, make("label", null, "Status"), statusField);
+  const create = make("button", null, "Salvar artigo");
+  create.type = "submit";
+  const formStatus = make("p", "admin-message");
+  form.append(create, formStatus);
+  const listStatus = make("p", "admin-message", "Carregando artigos...");
+  const list = make("div", "admin-articles-list");
+  target.append(form, listStatus, list);
+  async function loadArticles() {
+    const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, status, cover_url, author_id, published_at, created_at, updated_at").order("created_at", {ascending: false}).limit(100);
+    if (error) {
+      listStatus.textContent = `Não foi possível carregar artigos: ${error.message || "execute site-articles.sql"}`;
+      return;
+    }
+    listStatus.textContent = `${(data || []).length} artigo${(data || []).length === 1 ? "" : "s"}.`;
+    list.replaceChildren();
+    (data || []).forEach(article => {
+      const row = make("article", "admin-article-row");
+      row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}`), make("p", null, article.excerpt || "Sem resumo."));
+      const controls = make("div", "admin-community-controls");
+      const change = document.createElement("select");
+      change.className = "admin-log-filter";
+      [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
+        const option = document.createElement("option"); option.value = value; option.textContent = label; option.selected = article.status === value; change.appendChild(option);
+      });
+      const saveStatus = make("button", null, "Atualizar status");
+      saveStatus.type = "button";
+      saveStatus.addEventListener("click", async () => {
+        saveStatus.disabled = true;
+        try {
+          const before = {...article};
+          const {data: updated, error: updateError} = await supabase.from("site_articles").update({status: change.value, updated_at: new Date().toISOString()}).eq("id", article.id).select().single();
+          if (updateError) throw updateError;
+          await recordAudit({action: "update", entityType: "site_article", entityId: String(article.id), beforeData: before, afterData: updated, reason: "Status de artigo atualizado"});
+          loadArticles();
+        } catch (error) { listStatus.textContent = error.message || "Não foi possível atualizar o artigo."; } finally { saveStatus.disabled = false; }
+      });
+      controls.append(change, saveStatus); row.appendChild(controls); list.appendChild(row);
+    });
+  }
+  form.addEventListener("submit", async event => {
+    event.preventDefault(); create.disabled = true; formStatus.textContent = "Salvando...";
+    try {
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const coverUrl = await uploadAsset(cover.files[0], "content/article-cover");
+      const payload = {slug: slug.value.trim(), title: title.value.trim(), excerpt: excerpt.value.trim() || null, content: content.value.trim(), cover_url: coverUrl, status: statusField.value, author_id: user.id};
+      const {data, error} = await supabase.from("site_articles").insert(payload).select().single();
+      if (error) throw error;
+      await recordAudit({action: "create", entityType: "site_article", entityId: String(data.id), afterData: data, reason: "Artigo criado pelo painel"});
+      form.reset(); formStatus.textContent = "Artigo salvo."; loadArticles();
+    } catch (error) { formStatus.textContent = error.message || "Não foi possível salvar o artigo."; } finally { create.disabled = false; }
+  });
+  loadArticles();
 }
 
 function buildSettingsForm(area) {
