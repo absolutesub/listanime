@@ -489,9 +489,19 @@ async function carregarMinhaLista() {
       }
     `;
     const ids = lista.map(item => item.anime_id);
-    const data = await consultarAniList(query, {ids});
-    if (request !== listaRequest) return;
-    const animes = data.Page.media;
+    const animes = [];
+
+    // Busca os animes em lotes de até 50 IDs.
+    for (let i = 0; i < ids.length; i += 50) {
+      if (request !== listaRequest) return;
+
+      const lote = ids.slice(i, i + 50);
+      const data = await consultarAniList(query, { ids: lote });
+
+      if (request !== listaRequest) return;
+
+      animes.push(...data.Page.media);
+    }
     const mapa = new Map(
       animes.map(anime => [anime.id, anime])
     );
