@@ -48,6 +48,7 @@ async function fetchAnime(id) {
         studios { nodes { name } }
         coverImage { extraLarge large }
         bannerImage
+        trailer { id site thumbnail }
         relations {
           edges {
             relationType
@@ -249,10 +250,29 @@ async function openAnimePage(id) {
     statistics.appendChild(statsPanel);
 
     const synopsis = makeElement("section", "detail-section");
-    synopsis.append(
-      makeElement("h2", "detail-section-title", "Sinopse"),
-      makeElement("p", "anime-detail-description", anime.description || "Sinopse não disponível.")
-    );
+    const synopsisText = makeElement("p", "anime-detail-description synopsis-collapsed", anime.description || "Sinopse não disponível.");
+    const synopsisToggle = makeElement("button", "synopsis-toggle", "Mostrar sinopse completa");
+    synopsisToggle.type = "button";
+    synopsisToggle.addEventListener("click", () => {
+      const expanded = synopsisText.classList.toggle("synopsis-expanded");
+      synopsisToggle.textContent = expanded ? "Ocultar sinopse" : "Mostrar sinopse completa";
+    });
+    synopsis.append(makeElement("h2", "detail-section-title", "Sinopse"), synopsisText, synopsisToggle);
+
+    const trailer = makeElement("section", "detail-section");
+    trailer.appendChild(makeElement("h2", "detail-section-title", "Trailer"));
+    if (anime.trailer?.site === "youtube" && anime.trailer.id) {
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(anime.trailer.id)}`;
+      frame.title = `Trailer de ${title}`;
+      frame.loading = "lazy";
+      frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      trailer.appendChild(frame);
+    } else {
+      trailer.appendChild(makeElement("p", "detail-status", "Trailer não disponível."));
+    }
 
     const tags = makeElement("section", "detail-section");
     tags.appendChild(makeElement("h2", "detail-section-title", "Tags"));
@@ -271,7 +291,7 @@ async function openAnimePage(id) {
 
     const banner = validImage(anime.bannerImage);
     if (banner) page.style.setProperty("--anime-banner", `url("${banner}")`);
-    page.append(hero, information, statistics, synopsis, tags, extra);
+    page.append(hero, information, statistics, synopsis, trailer, tags, extra);
     area.replaceChildren(backButton(), page);
   } catch (error) {
     console.error("Erro ao carregar detalhes do anime:", error);
