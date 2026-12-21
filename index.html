@@ -550,6 +550,12 @@ async function carregarConteudoPublico() {
     const footer = content.get("footer");
     if (hero?.title) document.getElementById("homeHeroTitle").textContent = hero.title;
     if (hero?.description) document.getElementById("homeHeroDescription").textContent = hero.description;
+    if (hero?.banner_url) {
+      const heroSection = document.getElementById("inicio");
+      heroSection.style.backgroundImage = `linear-gradient(110deg,rgba(33,20,60,.92),rgba(64,33,107,.78),rgba(23,17,38,.94)),url("${hero.banner_url}")`;
+      heroSection.style.backgroundSize = "cover";
+      heroSection.style.backgroundPosition = "center";
+    }
     if (catalog?.title) document.getElementById("catalogTitle").textContent = catalog.title;
     if (myList?.title) document.getElementById("myListTitle").textContent = myList.title;
     if (community?.title) document.getElementById("communityTitle").textContent = community.title;
