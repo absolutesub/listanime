@@ -13,6 +13,9 @@ let enviandoPublicacao = false;
 // Impede operações simultâneas na mesma publicação.
 const curtidasEmAndamento = new Set();
 
+// Impede envios simultâneos de comentários na mesma publicação.
+const comentariosEmAndamento = new Set();
+
 async function obterUsuario() {
   const { data, error } = await supabase.auth.getUser();
 
