@@ -1,2 +1,2 @@
-# listanime
-cumunidade global de fas de anime
+# Listanime
+Uma comunidade para fãs do mundo inteiro.
