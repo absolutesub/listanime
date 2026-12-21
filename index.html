@@ -256,6 +256,15 @@ main{padding:35px 6%}
 .admin-feature-list{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;padding-left:20px;color:#d2c8dd;line-height:1.5}
 .admin-feature-list li::marker{color:#a78bfa}
 .admin-coming-soon .admin-message{border-top:1px solid #3b2e51;padding-top:15px;margin-top:20px}
+.admin-users-toolbar{display:flex;gap:10px;margin-bottom:10px}
+.admin-user-search{width:100%;padding:12px 14px;border:1px solid #4b3a6c;border-radius:9px;background:#211a30;color:#fff;outline:none}
+.admin-user-search:focus{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(167,139,250,.12)}
+.admin-users-list{display:grid;gap:10px;margin-top:12px}
+.admin-user-row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:13px;padding:13px;background:#211a30;border:1px solid #3b2e51;border-radius:11px}
+.admin-user-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#302641}
+.admin-user-identity{display:grid;gap:3px;min-width:0}.admin-user-identity strong{overflow-wrap:anywhere}.admin-user-identity span{color:#c4a5fd;font-size:12px}.admin-user-identity small{color:#8f83a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-user-id{font-size:10px;color:#837896;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.admin-role-controls{display:flex;align-items:center;gap:8px}.admin-role-select{padding:9px;border:1px solid #4b3a6c;border-radius:7px;background:#302641;color:#fff;text-transform:capitalize}.admin-role-controls button{padding:9px 12px;font-size:12px}.admin-role-controls button:disabled{opacity:.45}
 .admin-help{color:#c4b5fd;margin:-12px 0 22px}
 .admin-form{display:grid;gap:10px}
 .admin-form>label:not(.admin-file-field){font-weight:bold;color:#ddd;margin-top:8px}
@@ -285,6 +294,9 @@ main{padding:35px 6%}
   .admin-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .admin-dashboard-columns{grid-template-columns:1fr}
   .admin-feature-list{grid-template-columns:1fr}
+  .admin-user-row{grid-template-columns:42px minmax(0,1fr)}
+  .admin-user-avatar{width:42px;height:42px}
+  .admin-user-id{grid-column:2;max-width:100%}
 }
 .community-layout{
   max-width:750px;
