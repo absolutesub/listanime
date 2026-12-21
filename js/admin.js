@@ -1426,8 +1426,11 @@ async function renderArticlesAdmin(target) {
   cancelEdit.type = "button";
   cancelEdit.hidden = true;
   cancelEdit.style.background = "#4b3a6c";
+  const preview = make("button", null, "Pré-visualizar");
+  preview.type = "button";
+  preview.style.background = "#6d45b5";
   const formStatus = make("p", "admin-message");
-  form.append(create, cancelEdit, formStatus);
+  form.append(create, cancelEdit, preview, formStatus);
   const listStatus = make("p", "admin-message", "Carregando artigos...");
   const list = make("div", "admin-articles-list");
   const toolbar = make("div", "admin-users-toolbar");
@@ -1458,6 +1461,38 @@ async function renderArticlesAdmin(target) {
   }
   search.addEventListener("input", renderArticleList);
   statusFilter.addEventListener("change", renderArticleList);
+  preview.addEventListener("click", () => {
+    const overlay = make("div", "admin-preview-overlay");
+    const dialog = make("article", "admin-preview-dialog");
+    const actions = make("div", "admin-preview-actions");
+    const close = make("button", null, "Fechar pré-visualização");
+    close.type = "button";
+    close.addEventListener("click", () => overlay.remove());
+    actions.appendChild(close);
+    const previewTitle = make("h2", null, title.value.trim() || "Sem título");
+    const previewDate = make("small", null, editingArticle?.published_at ? new Date(editingArticle.published_at).toLocaleDateString("pt-BR") : "Pré-visualização");
+    dialog.append(actions, previewTitle, previewDate);
+    const selectedCover = cover.files?.[0];
+    const appendBody = (coverUrl = editingArticle?.cover_url) => {
+      if (coverUrl) {
+        const image = document.createElement("img");
+        image.src = coverUrl;
+        image.alt = title.value.trim() || "Capa do artigo";
+        dialog.appendChild(image);
+      }
+      if (excerpt.value.trim()) dialog.appendChild(make("p", null, excerpt.value.trim()));
+      dialog.appendChild(make("p", null, content.value.trim() || "Sem conteúdo ainda."));
+      overlay.appendChild(dialog);
+      document.body.appendChild(overlay);
+    };
+    if (selectedCover) {
+      const reader = new FileReader();
+      reader.onload = () => appendBody(reader.result);
+      reader.readAsDataURL(selectedCover);
+    } else {
+      appendBody();
+    }
+  });
   function renderArticle(article) {
     const row = make("article", "admin-article-row");
     row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}`), make("p", null, article.excerpt || "Sem resumo."));
