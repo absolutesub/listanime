@@ -191,20 +191,39 @@ function updateAdminLink() {
   if (link) link.hidden = !currentUserIsAdmin;
 }
 
+function showAdminError(error) {
+  console.error("Erro ao abrir o painel administrativo:", error);
+  const main = document.querySelector("main");
+  if (!main) return;
+  document.getElementById("adminPage")?.remove();
+  const area = make("section", "admin-page");
+  area.id = "adminPage";
+  area.appendChild(make("p", "admin-message", "Não foi possível carregar o painel administrativo."));
+  main.prepend(area);
+}
+
 supabase.auth.onAuthStateChange(async (_event, session) => {
   currentUserIsAdmin = await checkAdmin(session);
   updateAdminLink();
-  if (window.location.hash === "#admin") renderAdminPage();
+  if (window.location.hash === "#admin") {
+    renderAdminPage().catch(showAdminError);
+  }
+});
+
+document.getElementById("adminLink")?.addEventListener("click", event => {
+  event.preventDefault();
+  window.location.hash = "admin";
+  renderAdminPage().catch(showAdminError);
 });
 
 window.addEventListener("hashchange", () => {
   if (window.location.hash === "#admin") {
-    renderAdminPage();
+    renderAdminPage().catch(showAdminError);
   } else {
     document.getElementById("adminPage")?.remove();
   }
 });
 
 if (window.location.hash === "#admin") {
-  renderAdminPage();
+  renderAdminPage().catch(showAdminError);
 }
