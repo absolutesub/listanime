@@ -141,6 +141,27 @@ function makeStat(label, value, description, tone = "purple") {
   return card;
 }
 
+async function recordAudit({action, entityType, entityId, beforeData = null, afterData = null, reason = null}) {
+  try {
+    const user = (await supabase.auth.getUser()).data.user;
+    if (!user) return false;
+    const {error} = await supabase.from("admin_audit_logs").insert({
+      actor_id: user.id,
+      action,
+      entity_type: entityType,
+      entity_id: entityId ? String(entityId) : null,
+      before_data: beforeData,
+      after_data: afterData,
+      reason
+    });
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.error("Não foi possível registrar auditoria:", error);
+    return false;
+  }
+}
+
 const moduleDefinitions = [
   ["overview", "Visão geral", "Dashboard"],
   ["users", "Usuários", "Gerenciamento"],
@@ -342,6 +363,14 @@ async function renderPermissions(target) {
         try {
           const {error} = await supabase.from("admin_roles").update({role: select.value, updated_at: new Date().toISOString()}).eq("user_id", item.user_id);
           if (error) throw error;
+          await recordAudit({
+            action: "role_change",
+            entityType: "role",
+            entityId: item.user_id,
+            beforeData: {role: item.role},
+            afterData: {role: select.value},
+            reason: "Alteração realizada pelo painel administrativo"
+          });
           item.role = select.value;
           identity.querySelector("small").textContent = `Permissões: ${(permissionMap.get(item.role) || []).join(", ") || "nenhuma"}`;
           status.textContent = "Cargo atualizado com sucesso.";
@@ -463,7 +492,7 @@ async function renderAnimes(target) {
           try {
             const user = (await supabase.auth.getUser()).data.user;
             if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
-            const {error} = await supabase.from("anime_overrides").upsert({
+            const nextOverride = {
               anilist_id: anime.id,
               featured_home: featured.checked,
               collection: collection.value.trim() || null,
@@ -474,8 +503,17 @@ async function renderAnimes(target) {
               custom_trailer_url: customTrailer.value.trim() || null,
               updated_by: user.id,
               updated_at: new Date().toISOString()
-            });
+            };
+            const {error} = await supabase.from("anime_overrides").upsert(nextOverride);
             if (error) throw error;
+            await recordAudit({
+              action: "update",
+              entityType: "anime",
+              entityId: anime.id,
+              beforeData: override,
+              afterData: nextOverride,
+              reason: "Personalização de anime alterada pelo painel"
+            });
             status.textContent = `${title} atualizado com sucesso.`;
           } catch (error) {
             status.textContent = error.message || "Não foi possível salvar o destaque.";
@@ -495,6 +533,77 @@ async function renderAnimes(target) {
       button.disabled = false;
     }
   });
+}
+
+async function renderLogs(target) {
+  target.append(
+    make("p", "admin-module-kicker", "SISTEMA"),
+    make("h2", "admin-module-title", "Logs e auditoria"),
+    make("p", "admin-module-description", "Histórico somente leitura das ações administrativas registradas pelo ListAnime.")
+  );
+  const toolbar = make("div", "admin-users-toolbar");
+  const actionFilter = document.createElement("select");
+  actionFilter.className = "admin-log-filter";
+  [["", "Todas as ações"], ["create", "Criação"], ["update", "Alteração"], ["delete", "Exclusão"], ["role_change", "Cargos"], ["security_event", "Segurança"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    actionFilter.appendChild(option);
+  });
+  const entityFilter = document.createElement("select");
+  entityFilter.className = "admin-log-filter";
+  [["", "Todos os módulos"], ["anime", "Animes"], ["user", "Usuários"], ["role", "Cargos"], ["permission", "Permissões"], ["site_setting", "Configurações"], ["system", "Sistema"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    entityFilter.appendChild(option);
+  });
+  const reload = make("button", null, "Atualizar");
+  reload.type = "button";
+  toolbar.append(actionFilter, entityFilter, reload);
+  const status = make("p", "admin-message", "Carregando histórico...");
+  const list = make("div", "admin-log-list");
+  target.append(toolbar, status, list);
+  async function loadLogs() {
+    reload.disabled = true;
+    list.replaceChildren();
+    try {
+      let query = supabase.from("admin_audit_logs").select("id, actor_id, action, entity_type, entity_id, before_data, after_data, reason, created_at").order("created_at", {ascending: false}).limit(100);
+      if (actionFilter.value) query = query.eq("action", actionFilter.value);
+      if (entityFilter.value) query = query.eq("entity_type", entityFilter.value);
+      const {data, error} = await query;
+      if (error) throw error;
+      status.textContent = `${data.length} registro${data.length === 1 ? "" : "s"} encontrado${data.length === 1 ? "" : "s"}.`;
+      if (!data.length) {
+        list.appendChild(make("div", "admin-panel-card", "Nenhuma ação registrada ainda."));
+        return;
+      }
+      data.forEach(log => {
+        const row = make("article", "admin-log-row");
+        const date = new Date(log.created_at).toLocaleString("pt-BR");
+        row.append(
+          make("strong", null, `${log.action} · ${log.entity_type}${log.entity_id ? ` · #${log.entity_id}` : ""}`),
+          make("small", null, `${date} · Administrador: ${log.actor_id}`),
+          make("span", null, log.reason || "Sem motivo informado")
+        );
+        if (log.before_data || log.after_data) {
+          const details = make("details", "admin-log-details");
+          details.appendChild(make("summary", null, "Ver valores registrados"));
+          details.appendChild(make("pre", null, JSON.stringify({antes: log.before_data, depois: log.after_data}, null, 2)));
+          row.appendChild(details);
+        }
+        list.appendChild(row);
+      });
+    } catch (error) {
+      status.textContent = `Não foi possível carregar os logs: ${error.message || "erro desconhecido"}`;
+    } finally {
+      reload.disabled = false;
+    }
+  }
+  actionFilter.addEventListener("change", loadLogs);
+  entityFilter.addEventListener("change", loadLogs);
+  reload.addEventListener("click", loadLogs);
+  loadLogs();
 }
 
 function buildSettingsForm(area) {
@@ -580,6 +689,7 @@ function renderModule(key, target) {
   if (key === "users") return renderUsers(target);
   if (key === "animes") return renderAnimes(target);
   if (key === "permissions") return renderPermissions(target);
+  if (key === "logs") return renderLogs(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
