@@ -349,7 +349,19 @@ export async function carregarFeed(usuario = usuarioAtual) {
 
     if (requestId !== feedRequestId) return;
 
-    if (!posts || posts.length === 0) {
+    const visibilityResults = await Promise.all(
+      (posts || []).map(post =>
+        supabase.rpc("is_community_post_visible", {
+          target_post_id: String(post.id)
+        })
+      )
+    );
+    visibilityResults.forEach(result => {
+      if (result.error) throw result.error;
+    });
+    const visiblePosts = (posts || []).filter((_post, index) => visibilityResults[index].data !== false);
+
+    if (visiblePosts.length === 0) {
       feed.replaceChildren();
 
       if (message) {
@@ -362,7 +374,7 @@ export async function carregarFeed(usuario = usuarioAtual) {
 
     const fragmento = document.createDocumentFragment();
 
-    for (const post of posts) {
+    for (const post of visiblePosts) {
       const card = await montarPublicacao(post);
 
       if (requestId !== feedRequestId) return;
@@ -376,7 +388,7 @@ export async function carregarFeed(usuario = usuarioAtual) {
 
     if (message) {
       message.textContent =
-        posts.length + " publicações carregadas.";
+        visiblePosts.length + " publicações carregadas.";
     }
 
   } catch (error) {
