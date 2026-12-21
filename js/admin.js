@@ -7,7 +7,7 @@ let currentSettings = null;
 let renderingAdmin = false;
 
 function setAdminView(active) {
-  ["catalogo", "animeDetalhes", "minhaLista", "comunidade"].forEach(id => {
+  ["homeTemporada", "catalogo", "animeDetalhes", "minhaLista", "comunidade"].forEach(id => {
     const element = document.getElementById(id);
     if (element) element.hidden = active;
   });
@@ -43,13 +43,7 @@ async function loadSettings() {
     .eq("id", "default")
     .maybeSingle();
   if (error) throw error;
-  return data || {
-    id: "default",
-    site_name: "ListAnime",
-    primary_color: "#8b5cf6",
-    secondary_color: "#c4a5fd",
-    background_color: "#100d1c"
-  };
+  return data || defaultSettings();
 }
 
 function defaultSettings() {
@@ -89,49 +83,95 @@ async function uploadAsset(file, path) {
   if (file.size > MAX_IMAGE_SIZE) {
     throw new Error("Cada imagem deve ter no máximo 2 MB.");
   }
-
   const { error } = await supabase.storage
     .from("site-assets")
     .upload(path, file, { upsert: true, contentType: file.type });
   if (error) throw error;
-
   const { data } = supabase.storage.from("site-assets").getPublicUrl(path);
   return `${data.publicUrl}?v=${Date.now()}`;
 }
 
-async function renderAdminPage() {
-  if (renderingAdmin) return;
-  renderingAdmin = true;
-  const existing = document.getElementById("adminPage");
-  if (existing) {
-    setAdminView(true);
-    renderingAdmin = false;
-    return;
-  }
-  setAdminView(true);
-
-  if (!currentUserIsAdmin) {
-    const denied = make("section", "admin-page");
-    denied.id = "adminPage";
-    denied.appendChild(make("p", "admin-message", "Acesso restrito ao administrador."));
-    document.getElementById("adminMount").appendChild(denied);
-    renderingAdmin = false;
-    return;
-  }
-
-  try {
-    currentSettings = await loadSettings();
-  } catch (error) {
-    console.error("Não foi possível ler site_settings:", error);
-    currentSettings = defaultSettings();
-  }
-  const area = make("section", "admin-page");
-  area.id = "adminPage";
-  area.append(
-    make("h2", "section-title", "Administração do ListAnime"),
-    make("p", "admin-help", "Altere a identidade visual sem editar o código do site.")
+function makeStat(label, value, description, tone = "purple") {
+  const card = make("article", `admin-stat admin-stat-${tone}`);
+  card.append(
+    make("span", "admin-stat-label", label),
+    make("strong", "admin-stat-value", value),
+    make("small", "admin-stat-description", description)
   );
+  return card;
+}
 
+const moduleDefinitions = [
+  ["overview", "Visão geral", "Dashboard"],
+  ["users", "Usuários", "Gerenciamento"],
+  ["animes", "Animes", "Catálogo"],
+  ["community", "Comunidade", "Gerenciamento"],
+  ["moderation", "Moderação", "Segurança"],
+  ["lists", "Listas pessoais", "Gerenciamento"],
+  ["notifications", "Notificações", "Engajamento"],
+  ["content", "Conteúdo", "Publicação"],
+  ["analytics", "Analytics", "Análise"],
+  ["security", "Segurança", "Sistema"],
+  ["logs", "Logs e auditoria", "Sistema"],
+  ["settings", "Configurações", "Sistema"]
+];
+
+function renderOverview(target) {
+  target.append(
+    make("p", "admin-module-kicker", "CENTRAL DE GERENCIAMENTO"),
+    make("h2", "admin-module-title", "Visão geral do ListAnime"),
+    make("p", "admin-module-description", "Acompanhe o estado atual do projeto. Novos indicadores serão conectados ao Supabase nas próximas etapas.")
+  );
+  const stats = make("div", "admin-stats-grid");
+  stats.append(
+    makeStat("Autenticação", "Ativa", "Supabase Auth", "green"),
+    makeStat("Catálogo", "AniList", "Fonte de dados conectada", "purple"),
+    makeStat("Storage", "Configurado", "Bucket site-assets", "blue"),
+    makeStat("Proteção", "RLS", "Verificação is_admin ativa", "orange")
+  );
+  target.appendChild(stats);
+
+  const columns = make("div", "admin-dashboard-columns");
+  const health = make("section", "admin-panel-card");
+  health.append(make("h3", null, "Status do sistema"));
+  [
+    ["Site público", "Funcionando"],
+    ["Página de detalhes", "AniList integrada"],
+    ["Painel administrativo", "Protegido"],
+    ["Identidade visual", "Editável"]
+  ].forEach(([label, value]) => {
+    const row = make("div", "admin-status-row");
+    row.append(make("span", null, label), make("strong", "admin-status-ok", value));
+    health.appendChild(row);
+  });
+  const roadmap = make("section", "admin-panel-card");
+  roadmap.append(
+    make("h3", null, "Próximas etapas"),
+    make("p", null, "O painel será ampliado sem remover as funções atuais."),
+    make("ol", "admin-roadmap")
+  );
+  const steps = roadmap.querySelector("ol");
+  ["Dashboard e métricas seguras", "Gerenciamento de usuários", "Gerenciamento de animes", "Comunidade e moderação", "Logs e permissões"].forEach(step => steps.appendChild(make("li", null, step)));
+  columns.append(health, roadmap);
+  target.appendChild(columns);
+}
+
+function renderPlaceholder(target, title, description, features) {
+  target.append(
+    make("p", "admin-module-kicker", "MÓDULO PREPARADO"),
+    make("h2", "admin-module-title", title),
+    make("p", "admin-module-description", description)
+  );
+  const panel = make("section", "admin-panel-card admin-coming-soon");
+  panel.append(make("h3", null, "Funcionalidades planejadas"));
+  const list = make("ul", "admin-feature-list");
+  features.forEach(feature => list.appendChild(make("li", null, feature)));
+  panel.appendChild(list);
+  panel.appendChild(make("p", "admin-message", "Este módulo será ativado em uma próxima etapa com validações no Supabase."));
+  target.appendChild(panel);
+}
+
+function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
   form.appendChild(make("label", null, "Nome do site"));
@@ -162,11 +202,11 @@ async function renderAdminPage() {
   background.id = "adminBackgroundColor";
   background.value = validColor(currentSettings.background_color) ? currentSettings.background_color : "#100d1c";
   form.appendChild(background);
-
-  form.appendChild(createFileField("adminLogo", "Logo principal", currentSettings.logo_url));
-  form.appendChild(createFileField("adminMobileLogo", "Logo para celular", currentSettings.mobile_logo_url));
-  form.appendChild(createFileField("adminFavicon", "Favicon", currentSettings.favicon_url));
-
+  form.append(
+    createFileField("adminLogo", "Logo principal", currentSettings.logo_url),
+    createFileField("adminMobileLogo", "Logo para celular", currentSettings.mobile_logo_url),
+    createFileField("adminFavicon", "Favicon", currentSettings.favicon_url)
+  );
   const save = make("button", null, "Salvar identidade visual");
   save.type = "submit";
   const message = make("p", "admin-message");
@@ -177,36 +217,27 @@ async function renderAdminPage() {
     save.disabled = true;
     message.textContent = "Salvando...";
     try {
-      const logo = await uploadAsset(
-        document.getElementById("adminLogo").files[0],
-        "branding/logo"
-      );
-      const mobileLogo = await uploadAsset(
-        document.getElementById("adminMobileLogo").files[0],
-        "branding/logo-mobile"
-      );
-      const favicon = await uploadAsset(
-        document.getElementById("adminFavicon").files[0],
-        "branding/favicon"
-      );
-
+      const logo = await uploadAsset(document.getElementById("adminLogo").files[0], "branding/logo");
+      const mobileLogo = await uploadAsset(document.getElementById("adminMobileLogo").files[0], "branding/logo-mobile");
+      const favicon = await uploadAsset(document.getElementById("adminFavicon").files[0], "branding/favicon");
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
       const update = {
         id: "default",
         site_name: siteName.value.trim(),
         primary_color: primary.value,
         secondary_color: secondary.value,
         background_color: background.value,
-        updated_by: (await supabase.auth.getUser()).data.user.id,
+        updated_by: user.id,
         updated_at: new Date().toISOString()
       };
       if (logo) update.logo_url = logo;
       if (mobileLogo) update.mobile_logo_url = mobileLogo;
       if (favicon) update.favicon_url = favicon;
-
       const { error } = await supabase.from("site_settings").upsert(update).select().single();
       if (error) throw error;
-      message.textContent = "Configurações salvas. Recarregue a página para visualizar.";
       currentSettings = {...currentSettings, ...update};
+      message.textContent = "Configurações salvas. Recarregue a página para visualizar.";
     } catch (error) {
       console.error(error);
       message.textContent = error.message || "Não foi possível salvar.";
@@ -214,10 +245,92 @@ async function renderAdminPage() {
       save.disabled = false;
     }
   });
-
   area.appendChild(form);
-  document.getElementById("adminMount").appendChild(area);
-  renderingAdmin = false;
+}
+
+function renderModule(key, target) {
+  target.replaceChildren();
+  if (key === "overview") return renderOverview(target);
+  if (key === "settings") {
+    target.append(
+      make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
+      make("h2", "admin-module-title", "Configurações gerais"),
+      make("p", "admin-module-description", "Altere nome, logotipos, favicon e cores sem editar o código."),
+      make("section", "admin-panel-card")
+    );
+    buildSettingsForm(target.lastElementChild);
+    return;
+  }
+  const data = {
+    users: ["Gerenciamento de usuários", "Controle de perfis, cargos, permissões, suspensões e histórico." , ["Pesquisar usuários", "Visualizar perfis", "Cargos e permissões", "Suspensões e banimentos"]],
+    animes: ["Gerenciamento de animes", "Organização do catálogo e edição dos conteúdos próprios do ListAnime.", ["Importar dados da AniList", "Editar capas e banners", "Gerenciar destaques", "Relacionar animes"]],
+    community: ["Gerenciamento da comunidade", "Controle de publicações, comentários e interações.", ["Pesquisar publicações", "Ocultar conteúdo", "Gerenciar comentários", "Filtros de comunidade"]],
+    moderation: ["Moderação e denúncias", "Central de segurança para analisar denúncias e aplicar decisões registradas.", ["Fila de denúncias", "Classificação por gravidade", "Advertências", "Histórico de decisões"]],
+    lists: ["Listas pessoais", "Consulta administrativa das listas e do progresso dos usuários.", ["Listas assistindo", "Listas concluídas", "Progresso de episódios", "Detecção de inconsistências"]],
+    notifications: ["Notificações", "Central para avisos individuais, gerais e automáticos.", ["Avisos gerais", "Notificações por grupo", "Modelos de mensagens", "Histórico de envios"]],
+    content: ["Gerenciamento de conteúdo", "Editor seguro para páginas e conteúdos institucionais.", ["Página inicial", "Banners", "Notícias e artigos", "SEO e páginas institucionais"]],
+    analytics: ["Analytics e relatórios", "Indicadores de crescimento e utilização do ListAnime.", ["Usuários ativos", "Animes mais acessados", "Publicações populares", "Exportação CSV"]],
+    security: ["Segurança e monitoramento", "Acompanhamento de autenticação, RLS, APIs e armazenamento.", ["Sessões", "Tentativas de login", "Políticas RLS", "Alertas de segurança"]],
+    logs: ["Logs e auditoria", "Registro protegido das ações administrativas e alterações importantes.", ["Ações administrativas", "Alterações de permissões", "Filtros por período", "Exportação de registros"]]
+  }[key];
+  renderPlaceholder(target, data[0], data[1], data[2]);
+}
+
+async function renderAdminPage() {
+  if (renderingAdmin) return;
+  renderingAdmin = true;
+  const mount = document.getElementById("adminMount");
+  const existing = document.getElementById("adminPage");
+  if (existing) {
+    setAdminView(true);
+    renderingAdmin = false;
+    return;
+  }
+  setAdminView(true);
+  if (!currentUserIsAdmin) {
+    const denied = make("section", "admin-page");
+    denied.id = "adminPage";
+    denied.appendChild(make("p", "admin-message", "Acesso restrito ao administrador."));
+    mount.appendChild(denied);
+    renderingAdmin = false;
+    return;
+  }
+  try {
+    currentSettings = await loadSettings();
+    const shell = make("section", "admin-page admin-shell");
+    shell.id = "adminPage";
+    const sidebar = make("aside", "admin-sidebar");
+    sidebar.append(make("div", "admin-brand", "LISTANIME <span>ADMIN</span>"), make("p", "admin-sidebar-subtitle", "Central de gerenciamento"));
+    const nav = make("nav", "admin-sidebar-nav");
+    const content = make("div", "admin-content");
+    const moduleTarget = make("div", "admin-module-target");
+    moduleDefinitions.forEach(([key, label, group], index) => {
+      const button = make("button", `admin-nav-button${index === 0 ? " active" : ""}`);
+      button.type = "button";
+      button.dataset.module = key;
+      button.append(make("small", null, group), make("strong", null, label));
+      button.addEventListener("click", () => {
+        nav.querySelectorAll(".admin-nav-button").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        renderModule(key, moduleTarget);
+      });
+      nav.appendChild(button);
+    });
+    sidebar.appendChild(nav);
+    content.append(make("div", "admin-content-header"), moduleTarget);
+    shell.append(sidebar, content);
+    mount.appendChild(shell);
+    renderModule("overview", moduleTarget);
+  } catch (error) {
+    console.error("Não foi possível ler site_settings:", error);
+    currentSettings = defaultSettings();
+    const area = make("section", "admin-page");
+    area.id = "adminPage";
+    area.appendChild(make("p", "admin-message", "Não foi possível carregar as configurações do painel."));
+    mount.appendChild(area);
+  } finally {
+    renderingAdmin = false;
+  }
 }
 
 function updateAdminLink() {
