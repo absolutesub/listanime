@@ -1,22 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#100d1c">
+<title>ListAnime — Sua comunidade de animes</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#100d1c;
+  color:#fff;
+  font-family:Arial,sans-serif;
+}
+header{
+  padding:22px 6%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:#191426;
+  flex-wrap:wrap;
+  gap:15px;
+}
+.logo{
+  font-size:27px;
+  font-weight:bold;
+  color:#a78bfa;
+}
+.logo span{color:#fff}
+nav{
+  display:flex;
+  flex-wrap:wrap;
+  gap:14px;
+}
+nav a{
+  color:#ddd;
+  text-decoration:none;
+  font-size:14px;
+}
+nav a:hover{color:#c4a5fd}
+.hero{
+  padding:65px 7%;
+  background:linear-gradient(110deg,#21143c,#40216b,#171126);
+}
+.hero h1{
+  font-size:clamp(30px,5vw,52px);
+  margin-bottom:15px;
+}
+.hero h1 span{color:#c4a5ff}
+.hero p{
+  color:#ddd;
+  max-width:550px;
+  line-height:1.6;
+  margin-bottom:25px;
+}
+.search{
+  display:flex;
+  max-width:600px;
+  gap:10px;
+}
+.search input{
+  flex:1;
+  min-width:0;
+  padding:15px;
+  border:0;
+  border-radius:8px;
+  background:#fff;
+  color:#222;
+}
+button{
+  border:0;
+  border-radius:8px;
+  padding:14px 20px;
+  background:#8b5cf6;
+  color:#fff;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:hover{background:#7041d8}
+button:disabled{
+  opacity:.6;
+  cursor:not-allowed;
+}
+main{padding:35px 6%}
+.section-title{
+  font-size:23px;
+  margin-bottom:22px;
+}
+#status,#listaStatus,#communityStatus{
+  color:#c4b5fd;
+  margin-bottom:18px;
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
+  gap:20px;
+}
+.anime{
+  background:#1d182b;
+  border-radius:12px;
+  overflow:hidden;
+  transition:.2s;
+}
+.anime:hover{transform:translateY(-5px)}
+.anime img{
+  width:100%;
+  height:230px;
+  object-fit:cover;
+  display:block;
+}
+.info{padding:12px}
+.info h3{
+  font-size:14px;
+  line-height:1.4;
+  margin-bottom:8px;
+}
+.info p{
+  font-size:12px;
+  color:#b8accb;
+}
+.info a{
+  display:inline-block;
+  margin-top:10px;
+  color:#c4a5fd;
+  text-decoration:none;
+  font-size:12px;
+}
+.info select,
+.info input{
+  width:100%;
+  padding:9px;
+  margin-top:8px;
+  border:0;
+  border-radius:6px;
+  background:#fff;
+  color:#222;
+}
+.info button{
+  width:100%;
+  margin-top:8px;
+  padding:10px;
+}
+#minhaLista{
+  padding:35px 6%;
+  border-top:1px solid #302641;
+}
+#comunidade{
+  padding:35px 6%;
+  border-top:1px solid #302641;
+}
+.community-layout{
+  max-width:750px;
+  margin:auto;
+}
+.post-form{
+  background:#1d182b;
+  padding:20px;
+  border-radius:12px;
+  margin-bottom:25px;
+}
+.post-form textarea{
+  width:100%;
+  min-height:110px;
+  padding:14px;
+  border:0;
+  border-radius:8px;
+  resize:vertical;
+  font-family:Arial,sans-serif;
+  margin-bottom:12px;
+}
+.post-form button{width:100%}
+.community-post{
+  background:#1d182b;
+  padding:18px;
+  border-radius:12px;
+  margin-bottom:18px;
+}
+.post-header{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:15px;
+}
+.post-avatar{
+  width:45px;
+  height:45px;
+  border-radius:50%;
+  object-fit:cover;
+  background:#302641;
+}
+.post-header strong,
+.post-header small{display:block}
+.post-header small{
+  color:#aaa;
+  margin-top:5px;
+}
+.post-text{
+  line-height:1.6;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin-bottom:15px;
+}
+.post-actions{margin-bottom:15px}
+.post-actions button{padding:10px 15px}
+.post-comments{
+  border-top:1px solid #393047;
+  padding-top:15px;
+}
+.comment-item{
+  background:#292238;
+  padding:12px;
+  border-radius:8px;
+  margin-top:10px;
+}
+.comment-item p{
+  margin-top:6px;
+  overflow-wrap:anywhere;
+  line-height:1.5;
+}
+.comment-form{
+  display:flex;
+  gap:8px;
+  margin-top:15px;
+}
+.comment-form input{
+  flex:1;
+  min-width:0;
+  padding:12px;
+  border:0;
+  border-radius:7px;
+}
+.comment-form button{padding:12px 18px}
+footer{
+  text-align:center;
+  padding:30px;
+  color:#aaa;
+  background:#191426;
+  margin-top:40px;
+}
+@media(max-width:550px){
+  header{padding:18px 5%}
+  .hero{padding:45px 6%}
+  .search{flex-direction:column}
+  .search button{width:100%}
+  .grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+  }
+  .anime img{height:210px}
+  .comment-form{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">List<span>Anime</span></div>
+  <nav>
+    <a href="#inicio">Início</a>
+    <a href="#catalogo">Animes</a>
+    <a href="#minhaLista">Minha Lista</a>
+    <a href="#comunidade">Comunidade</a>
+  </nav>
+</header>
+<section class="hero" id="inicio">
+  <h1>Seu universo <span>anime</span><br>começa aqui.</h1>
+  <p>
+    Descubra novos animes, acompanhe suas histórias favoritas
+    e faça parte de uma comunidade mundial de fãs.
+  </p>
+  <form class="search" id="searchForm">
+    <input
+      id="searchInput"
+      type="search"
+      placeholder="Pesquisar anime..."
+      required
+    >
+    <button type="submit">Pesquisar</button>
+  </form>
+</section>
+<main id="catalogo">
+  <h2 class="section-title" id="catalogTitle">
+    Animes em destaque
+  </h2>
+  <p id="status">Carregando animes...</p>
+  <div class="grid" id="animeGrid"></div>
+</main>
+<section id="minhaLista">
+  <h2 class="section-title">Minha Lista</h2>
+  <p id="listaStatus">
+    Entre na sua conta para visualizar seus animes.
+  </p>
+  <div class="grid" id="minhaListaGrid"></div>
+</section>
+<section id="comunidade">
+  <div class="community-layout">
+    <h2 class="section-title">
+      Comunidade ListAnime 🌎
+    </h2>
+    <p id="communityStatus">
+      Carregando publicações...
+    </p>
+    <form id="postForm" class="post-form">
+      <textarea
+        id="postContent"
+        placeholder="O que você está assistindo? Compartilhe com a comunidade!"
+        maxlength="3000"
+        required
+      ></textarea>
+      <button type="submit">Publicar</button>
+    </form>
+    <div id="communityFeed"></div>
+  </div>
+</section>
+<footer>
+  <p>© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
+  <p style="margin-top:8px">
+    Português · English · 日本語 · Español
+  </p>
+</footer>
+<script type="module">
+import {
+  adicionarAnime,
+  buscarMinhaLista,
+  atualizarAnime,
+  removerAnime
+} from "/js/anime-list.js";
+import { supabase } from "/js/supabase.js";
+const endpoint = "https://graphql.anilist.co";
+const statusOptions = [
+  ["WATCHING", "Assistindo"],
+  ["COMPLETED", "Concluído"],
+  ["PLANNING", "Planejado"],
+  ["PAUSED", "Pausado"],
+  ["DROPPED", "Abandonado"]
+];
+// Controle de requisições simultâneas
+let animeRequest = 0;
+let listaRequest = 0;
+async function consultarAniList(query, variables) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({query, variables})
+  });
+  if (!response.ok) {
+    throw new Error("Falha ao consultar AniList.");
+  }
+  const result = await response.json();
+  if (result.errors) {
+    throw new Error("Erro na consulta de animes.");
+  }
+  return result.data;
+}
+// CATÁLOGO
+async function loadAnime(search = "") {
+  const request = ++animeRequest;
+  const grid = document.getElementById("animeGrid");
+  const status = document.getElementById("status");
+  const title = document.getElementById("catalogTitle");
+  grid.replaceChildren();
+  status.textContent = "Buscando animes...";
+  const query = `
+    query ($search: String) {
+      Page(page: 1, perPage: 24) {
+        media(
+          search: $search,
+          type: ANIME,
+          sort: TRENDING_DESC
+        ) {
+          id
+          title {
+            romaji
+            english
+          }
+          coverImage {
+            large
+          }
+          episodes
+          averageScore
+          siteUrl
+        }
+      }
+    }
+  `;
+  try {
+    const data = await consultarAniList(query, {
+      search: search || null
+    });
+    // Ignora respostas antigas
+    if (request !== animeRequest) return;
+    const animes = data.Page.media;
+    title.textContent = search
+      ? "Resultados da pesquisa"
+      : "Animes em destaque";
+    status.textContent = animes.length + " animes encontrados.";
+    if (!animes.length) {
+      status.textContent = "Nenhum anime encontrado.";
+      return;
+    }
+    const {data: {user}} = await supabase.auth.getUser();
+    if (request !== animeRequest) return;
+    animes.forEach(anime => {
+      const name = anime.title.english || anime.title.romaji;
+      const card = document.createElement("article");
+      card.className = "anime";
+      const img = document.createElement("img");
+      img.src = anime.coverImage?.large || "";
+      img.alt = name;
+      img.loading = "lazy";
+      const info = document.createElement("div");
+      info.className = "info";
+      const heading = document.createElement("h3");
+      heading.textContent = name;
+      const details = document.createElement("p");
+      details.textContent =
+        "Episódios: " + (anime.episodes || "A confirmar") +
+        " · Nota: " + (anime.averageScore || "N/A");
+      const link = document.createElement("a");
+      link.href = anime.siteUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Ver detalhes ↗";
+      info.append(heading, details, link);
+      if (user) {
+        const select = document.createElement("select");
+        statusOptions.forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          select.appendChild(option);
+        });
+        const addButton = document.createElement("button");
+        addButton.textContent = "+ Minha Lista";
+        addButton.onclick = async () => {
+          addButton.disabled = true;
+          addButton.textContent = "Salvando...";
+          try {
+            await adicionarAnime(anime.id, select.value);
+            addButton.textContent = "Adicionado!";
+            await carregarMinhaLista();
+          } catch (error) {
+            alert(error.message);
+            addButton.textContent = "+ Minha Lista";
+          } finally {
+            addButton.disabled = false;
+          }
+        };
+        info.append(select, addButton);
+      }
+      card.append(img, info);
+      grid.appendChild(card);
+    });
+  } catch (error) {
+    if (request !== animeRequest) return;
+    status.textContent = "Não foi possível carregar os animes.";
+    console.error(error);
+  }
+}
 // MINHA LISTA
 async function carregarMinhaLista() {
   const request = ++listaRequest;
   const grid = document.getElementById("minhaListaGrid");
   const status = document.getElementById("listaStatus");
-
   grid.replaceChildren();
   status.textContent = "Carregando sua lista...";
-
   try {
     const lista = await buscarMinhaLista();
-
     if (request !== listaRequest) return;
-
     if (!lista.length) {
       status.textContent = "Sua lista ainda está vazia.";
       return;
     }
-
     const query = `
       query ($ids: [Int]) {
         Page(page: 1, perPage: 50) {
@@ -35,50 +488,27 @@ async function carregarMinhaLista() {
         }
       }
     `;
-
     const ids = lista.map(item => item.anime_id);
-    const animes = [];
-
-    // Busca os animes em lotes de até 50 IDs.
-    for (let i = 0; i < ids.length; i += 50) {
-      if (request !== listaRequest) return;
-
-      const lote = ids.slice(i, i + 50);
-
-      const data = await consultarAniList(query, {
-        ids: lote
-      });
-
-      if (request !== listaRequest) return;
-
-      animes.push(...data.Page.media);
-    }
-
+    const data = await consultarAniList(query, {ids});
+    if (request !== listaRequest) return;
+    const animes = data.Page.media;
     const mapa = new Map(
       animes.map(anime => [anime.id, anime])
     );
-
     lista.forEach(item => {
       const anime = mapa.get(item.anime_id);
-
       if (!anime) return;
-
       const card = document.createElement("article");
       card.className = "anime";
-
       const img = document.createElement("img");
       img.src = anime.coverImage?.large || "";
       img.alt = anime.title.english || anime.title.romaji;
-
       const info = document.createElement("div");
       info.className = "info";
-
       const heading = document.createElement("h3");
       heading.textContent =
         anime.title.english || anime.title.romaji;
-
       const select = document.createElement("select");
-
       statusOptions.forEach(([value, label]) => {
         const option = document.createElement("option");
         option.value = value;
@@ -86,31 +516,25 @@ async function carregarMinhaLista() {
         option.selected = item.status === value;
         select.appendChild(option);
       });
-
       const score = document.createElement("input");
       score.type = "number";
       score.min = "1";
       score.max = "10";
       score.placeholder = "Nota de 1 a 10";
       score.value = item.score ?? "";
-
       const episodes = document.createElement("input");
       episodes.type = "number";
       episodes.min = "0";
       episodes.max = String(anime.episodes || 9999);
       episodes.placeholder = "Episódios assistidos";
       episodes.value = item.episodes_watched ?? 0;
-
       const saveButton = document.createElement("button");
       saveButton.textContent = "Salvar alterações";
-
       saveButton.onclick = async () => {
         const nota = score.value === ""
           ? null
           : Number(score.value);
-
         const vistos = Number(episodes.value);
-
         if (
           nota !== null &&
           (!Number.isInteger(nota) || nota < 1 || nota > 10)
@@ -118,7 +542,6 @@ async function carregarMinhaLista() {
           alert("A nota deve ser de 1 a 10.");
           return;
         }
-
         if (
           !Number.isInteger(vistos) ||
           vistos < 0 ||
@@ -127,16 +550,13 @@ async function carregarMinhaLista() {
           alert("Confira a quantidade de episódios.");
           return;
         }
-
         saveButton.disabled = true;
-
         try {
           await atualizarAnime(item.id, {
             status: select.value,
             score: nota,
             episodes_watched: vistos
           });
-
           alert("Alterações salvas!");
         } catch (error) {
           alert(error.message);
@@ -144,14 +564,11 @@ async function carregarMinhaLista() {
           saveButton.disabled = false;
         }
       };
-
       const deleteButton = document.createElement("button");
       deleteButton.textContent = "Remover da lista";
       deleteButton.style.background = "#8b3030";
-
       deleteButton.onclick = async () => {
         if (!confirm("Remover este anime da sua lista?")) return;
-
         try {
           await removerAnime(item.id);
           await carregarMinhaLista();
@@ -159,7 +576,6 @@ async function carregarMinhaLista() {
           alert(error.message);
         }
       };
-
       info.append(
         heading,
         select,
@@ -168,17 +584,46 @@ async function carregarMinhaLista() {
         saveButton,
         deleteButton
       );
-
       card.append(img, info);
       grid.appendChild(card);
     });
-
     status.textContent = lista.length + " animes na sua lista.";
-
   } catch (error) {
     if (request !== listaRequest) return;
-
     status.textContent = error.message;
     console.error(error);
   }
 }
+// PESQUISA
+document.getElementById("searchForm")
+  .addEventListener("submit", event => {
+    event.preventDefault();
+    const search =
+      document.getElementById("searchInput").value.trim();
+    if (search) {
+      loadAnime(search);
+    }
+  });
+// INICIALIZAÇÃO E AUTENTICAÇÃO
+supabase.auth.onAuthStateChange((_event, session) => {
+  // Executa depois que o callback de autenticação termina
+  setTimeout(() => {
+    if (session?.user) {
+      carregarMinhaLista();
+    } else {
+      // Invalida carregamentos anteriores da lista
+      listaRequest++;
+      document.getElementById("minhaListaGrid").replaceChildren();
+      document.getElementById("listaStatus").textContent =
+        "Entre na sua conta para visualizar seus animes.";
+    }
+    loadAnime();
+  }, 0);
+});
+</script>
+<!-- LOGIN E PERFIL -->
+<script type="module" src="/js/main.js"></script>
+<!-- COMUNIDADE -->
+<script type="module" src="/js/community.js"></script>
+</body>
+</html>
