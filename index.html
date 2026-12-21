@@ -272,6 +272,7 @@ footer{
       id="searchInput"
       type="search"
       placeholder="Pesquisar anime..."
+      maxlength="100"
       required
     >
     <button type="submit">Pesquisar</button>
@@ -336,12 +337,62 @@ const statusOptions = [
 // Controle de requisições simultâneas
 let animeRequest = 0;
 let listaRequest = 0;
+const ANILIST_TIMEOUT_MS = 15000;
+
+function validarUrlImagem(valor) {
+  if (typeof valor !== "string" || !valor) return "";
+  try {
+    const url = new URL(valor);
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname.endsWith(".anilist.co")
+    ) {
+      return "";
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function validarUrlAniList(valor) {
+  if (typeof valor !== "string" || !valor) return "";
+  try {
+    const url = new URL(valor);
+    if (
+      url.protocol !== "https:" ||
+      !["anilist.co", "www.anilist.co"].includes(url.hostname)
+    ) {
+      return "";
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
 async function consultarAniList(query, variables) {
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({query, variables})
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    ANILIST_TIMEOUT_MS
+  );
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query, variables}),
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("A consulta à AniList demorou muito para responder.");
+    }
+    throw new Error("Não foi possível conectar à AniList.");
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!response.ok) {
     throw new Error("Falha ao consultar AniList.");
   }
@@ -404,7 +455,7 @@ async function loadAnime(search = "") {
       const card = document.createElement("article");
       card.className = "anime";
       const img = document.createElement("img");
-      img.src = anime.coverImage?.large || "";
+      img.src = validarUrlImagem(anime.coverImage?.large);
       img.alt = name;
       img.loading = "lazy";
       const info = document.createElement("div");
@@ -415,12 +466,14 @@ async function loadAnime(search = "") {
       details.textContent =
         "Episódios: " + (anime.episodes || "A confirmar") +
         " · Nota: " + (anime.averageScore || "N/A");
+      const linkUrl = validarUrlAniList(anime.siteUrl);
       const link = document.createElement("a");
-      link.href = anime.siteUrl;
+      link.href = linkUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "Ver detalhes ↗";
-      info.append(heading, details, link);
+      info.append(heading, details);
+      if (linkUrl) info.append(link);
       if (user) {
         const select = document.createElement("select");
         statusOptions.forEach(([value, label]) => {
@@ -519,7 +572,7 @@ for (let i = 0; i < ids.length; i += 50) {
       const card = document.createElement("article");
       card.className = "anime";
       const img = document.createElement("img");
-      img.src = anime.coverImage?.large || "";
+      img.src = validarUrlImagem(anime.coverImage?.large);
       img.alt = anime.title.english || anime.title.romaji;
       const info = document.createElement("div");
       info.className = "info";
@@ -618,6 +671,11 @@ document.getElementById("searchForm")
     event.preventDefault();
     const search =
       document.getElementById("searchInput").value.trim();
+    if (search.length > 100) {
+      document.getElementById("status").textContent =
+        "A pesquisa deve ter no máximo 100 caracteres.";
+      return;
+    }
     if (search) {
       loadAnime(search);
     }
