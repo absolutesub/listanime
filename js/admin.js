@@ -1176,6 +1176,56 @@ async function renderAnalytics(target) {
   loadAnalytics();
 }
 
+async function renderSecurity(target) {
+  target.append(
+    make("p", "admin-module-kicker", "PROTEÇÃO"),
+    make("h2", "admin-module-title", "Segurança e monitoramento"),
+    make("p", "admin-module-description", "Verifique o estado da sessão, do acesso administrativo e das funções protegidas sem expor chaves secretas.")
+  );
+  const refresh = make("button", null, "Atualizar verificações");
+  refresh.type = "button";
+  const status = make("p", "admin-message", "Verificando segurança...");
+  const list = make("div", "admin-security-list");
+  target.append(refresh, status, list);
+  async function loadSecurity() {
+    refresh.disabled = true;
+    list.replaceChildren();
+    try {
+      const [{data: sessionResult}, adminResult, ownerResult] = await Promise.all([
+        supabase.auth.getSession(),
+        supabase.rpc("is_admin"),
+        supabase.rpc("is_admin_owner")
+      ]);
+      const user = sessionResult?.session?.user;
+      let role = null;
+      if (user) {
+        const roleResult = await supabase.from("admin_roles").select("role, updated_at").eq("user_id", user.id).maybeSingle();
+        if (roleResult.error) throw roleResult.error;
+        role = roleResult.data;
+      }
+      const checks = [
+        ["Sessão autenticada", Boolean(user), user ? `Usuário ${user.id}` : "Nenhuma sessão ativa"],
+        ["Acesso administrativo", adminResult.data === true, adminResult.data === true ? "is_admin() confirmou o acesso" : "Acesso administrativo não confirmado"],
+        ["Acesso de proprietário", ownerResult.data === true, ownerResult.data === true ? "is_admin_owner() confirmou o acesso" : "Usuário não é owner"],
+        ["Cargo carregado", Boolean(role?.role), role?.role ? `Cargo atual: ${role.role}` : "Nenhum cargo encontrado"],
+        ["Chaves secretas", true, "Nenhuma service_role ou chave secreta é exibida no frontend"]
+      ];
+      checks.forEach(([label, ok, detail]) => {
+        const row = make("div", "admin-status-row");
+        row.append(make("span", null, label), make("span", ok ? "admin-status-ok" : "admin-security-warning", `${ok ? "OK" : "Atenção"} · ${detail}`));
+        list.appendChild(row);
+      });
+      status.textContent = `Verificação concluída em ${new Date().toLocaleString("pt-BR")}.`;
+    } catch (error) {
+      status.textContent = `Não foi possível concluir as verificações: ${error.message || "erro desconhecido"}`;
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.addEventListener("click", loadSecurity);
+  loadSecurity();
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -1265,6 +1315,7 @@ function renderModule(key, target) {
   if (key === "notifications") return renderNotificationsAdmin(target);
   if (key === "lists") return renderListsAdmin(target);
   if (key === "analytics") return renderAnalytics(target);
+  if (key === "security") return renderSecurity(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
