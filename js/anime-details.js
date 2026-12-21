@@ -280,6 +280,9 @@ async function openAnimePage(id) {
 }
 
 function handleRoute() {
+  if (window.location.hash === "#admin") {
+    return;
+  }
   const match = window.location.hash.match(/^#anime\/(\d+)$/);
   if (match) {
     openAnimePage(match[1]);
