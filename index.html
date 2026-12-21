@@ -154,6 +154,7 @@ main{padding:35px 6%}
   border-top:1px solid #302641;
 }
 #animeDetalhes[hidden],
+#homeTemporada[hidden],
 #catalogo[hidden],
 #minhaLista[hidden],
 #comunidade[hidden]{display:none}
@@ -378,7 +379,12 @@ footer{
     <button type="submit">Pesquisar</button>
   </form>
 </section>
-<main id="catalogo">
+<section id="homeTemporada" aria-live="polite">
+  <h2 class="section-title" id="seasonTitle">Animes da temporada atual</h2>
+  <p id="seasonStatus">Carregando animes da temporada atual...</p>
+  <div class="grid" id="seasonGrid"></div>
+</section>
+<main id="catalogo" hidden>
   <h2 class="section-title" id="catalogTitle">
     Animes em destaque
   </h2>
@@ -387,14 +393,14 @@ footer{
   <button id="catalogMore" class="catalog-more" type="button" hidden>Carregar mais animes</button>
 </main>
 <section id="animeDetalhes" hidden aria-live="polite"></section>
-<section id="minhaLista">
+<section id="minhaLista" hidden>
   <h2 class="section-title">Minha Lista</h2>
   <p id="listaStatus">
     Entre na sua conta para visualizar seus animes.
   </p>
   <div class="grid" id="minhaListaGrid"></div>
 </section>
-<section id="comunidade">
+<section id="comunidade" hidden>
   <div class="community-layout">
     <h2 class="section-title">
       Comunidade ListAnime 🌎
@@ -445,6 +451,7 @@ let animeRequest = 0;
 let listaRequest = 0;
 let animePage = 1;
 let animeSearch = "";
+let seasonRequest = 0;
 const ANILIST_TIMEOUT_MS = 15000;
 
 function validarUrlImagem(valor) {
@@ -493,6 +500,81 @@ async function consultarAniList(query, variables) {
     throw new Error("Erro na consulta de animes.");
   }
   return result.data;
+}
+function temporadaAtual() {
+  const month = new Date().getUTCMonth() + 1;
+  if (month <= 3) return "WINTER";
+  if (month <= 6) return "SPRING";
+  if (month <= 9) return "SUMMER";
+  return "FALL";
+}
+
+async function loadCurrentSeason() {
+  const request = ++seasonRequest;
+  const grid = document.getElementById("seasonGrid");
+  const status = document.getElementById("seasonStatus");
+  const season = temporadaAtual();
+  const year = new Date().getUTCFullYear();
+  grid.replaceChildren();
+  status.textContent = `Buscando a temporada ${season.toLowerCase()} de ${year} na AniList...`;
+  const query = `
+    query ($season: MediaSeason, $year: Int) {
+      Page(page: 1, perPage: 24) {
+        media(season: $season, seasonYear: $year, type: ANIME, sort: POPULARITY_DESC) {
+          id
+          title { romaji english }
+          coverImage { large }
+          episodes
+          averageScore
+          status
+        }
+      }
+    }
+  `;
+  try {
+    const data = await consultarAniList(query, {season, year});
+    if (request !== seasonRequest) return;
+    const animes = data?.Page?.media || [];
+    document.getElementById("seasonTitle").textContent = `Temporada atual — ${season} ${year}`;
+    if (!animes.length) {
+      status.textContent = "Nenhum anime atual foi encontrado na AniList.";
+      return;
+    }
+    animes.forEach(anime => {
+      const name = anime.title?.english || anime.title?.romaji || "Anime sem título";
+      const card = document.createElement("article");
+      card.className = "anime";
+      const img = document.createElement("img");
+      img.src = validarUrlImagem(anime.coverImage?.large);
+      img.alt = name;
+      img.loading = "lazy";
+      const info = document.createElement("div");
+      info.className = "info";
+      const heading = document.createElement("h3");
+      heading.textContent = name;
+      const details = document.createElement("p");
+      details.textContent = `${anime.episodes || "A confirmar"} episódios · Nota: ${anime.averageScore || "N/A"}`;
+      const link = document.createElement("a");
+      link.href = `#anime/${anime.id}`;
+      link.textContent = "Ver detalhes no ListAnime";
+      info.append(heading, details, link);
+      card.append(img, info);
+      grid.appendChild(card);
+    });
+    status.textContent = `${animes.length} animes da temporada atual.`;
+  } catch (error) {
+    if (request !== seasonRequest) return;
+    status.textContent = "Não foi possível carregar a temporada atual.";
+    console.error(error);
+  }
+}
+
+function mostrarPagina(id) {
+  ["homeTemporada", "catalogo", "minhaLista", "comunidade"].forEach(sectionId => {
+    const section = document.getElementById(sectionId);
+    if (section) section.hidden = sectionId !== id;
+  });
+  document.getElementById("animeDetalhes")?.setAttribute("hidden", "");
 }
 // CATÁLOGO
 async function loadAnime(search = "", append = false) {
@@ -791,6 +873,7 @@ document.getElementById("searchForm")
 document.querySelector('a[href="#catalogo"]')
   .addEventListener("click", event => {
     event.preventDefault();
+    mostrarPagina("catalogo");
     searchInput.value = "";
     loadAnime("");
     window.location.hash = "catalogo";
@@ -800,14 +883,47 @@ document.querySelector('a[href="#catalogo"]')
 document.querySelector('a[href="#inicio"]')
   .addEventListener("click", event => {
     event.preventDefault();
+    mostrarPagina("homeTemporada");
     window.location.hash = "inicio";
-    window.location.reload();
+    loadCurrentSeason();
   });
+
+document.querySelector('a[href="#minhaLista"]')
+  .addEventListener("click", event => {
+    event.preventDefault();
+    mostrarPagina("minhaLista");
+    window.location.hash = "minhaLista";
+    carregarMinhaLista();
+  });
+
+document.querySelector('a[href="#comunidade"]')
+  .addEventListener("click", event => {
+    event.preventDefault();
+    mostrarPagina("comunidade");
+    window.location.hash = "comunidade";
+  });
+
+function sincronizarPaginaPelaRota() {
+  const rota = window.location.hash;
+  if (rota === "#catalogo") {
+    mostrarPagina("catalogo");
+  } else if (rota === "#minhaLista") {
+    mostrarPagina("minhaLista");
+  } else if (rota === "#comunidade") {
+    mostrarPagina("comunidade");
+  } else if (rota === "#inicio" || !rota) {
+    mostrarPagina("homeTemporada");
+  }
+}
+
+window.addEventListener("hashchange", sincronizarPaginaPelaRota);
+sincronizarPaginaPelaRota();
+loadCurrentSeason();
 // INICIALIZAÇÃO E AUTENTICAÇÃO
 supabase.auth.onAuthStateChange((_event, session) => {
   // Executa depois que o callback de autenticação termina
   setTimeout(() => {
-    if (session?.user) {
+    if (session?.user && window.location.hash === "#minhaLista") {
       carregarMinhaLista();
     } else {
       // Invalida carregamentos anteriores da lista
@@ -816,7 +932,6 @@ supabase.auth.onAuthStateChange((_event, session) => {
       document.getElementById("listaStatus").textContent =
         "Entre na sua conta para visualizar seus animes.";
     }
-    loadAnime();
   }, 0);
 });
 </script>
