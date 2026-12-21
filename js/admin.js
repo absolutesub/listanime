@@ -628,24 +628,28 @@ async function renderCommunity(target) {
   let comments = [];
   let likes = [];
   let moderation = new Map();
+  let commentModeration = new Map();
   async function loadCommunity() {
     reload.disabled = true;
     list.replaceChildren();
     try {
-      const [postResult, commentResult, likeResult, moderationResult] = await Promise.all([
+      const [postResult, commentResult, likeResult, moderationResult, commentModerationResult] = await Promise.all([
         supabase.from("posts").select("id, user_id, content, created_at").order("created_at", {ascending: false}).limit(100),
         supabase.from("comments").select("id, post_id, user_id, content, created_at").order("created_at", {ascending: false}).limit(500),
         supabase.from("post_likes").select("post_id, user_id").limit(1000),
-        supabase.from("community_post_moderation").select("post_id, is_hidden, is_pinned, is_featured, moderation_reason, moderated_by, moderated_at")
+        supabase.from("community_post_moderation").select("post_id, is_hidden, is_pinned, is_featured, moderation_reason, moderated_by, moderated_at"),
+        supabase.from("community_comment_moderation").select("comment_id, is_hidden, moderation_reason, moderated_by, moderated_at")
       ]);
       if (postResult.error) throw postResult.error;
       if (commentResult.error) throw commentResult.error;
       if (likeResult.error) throw likeResult.error;
       if (moderationResult.error) throw moderationResult.error;
+      if (commentModerationResult.error) throw commentModerationResult.error;
       posts = postResult.data || [];
       comments = commentResult.data || [];
       likes = likeResult.data || [];
       moderation = new Map((moderationResult.data || []).map(item => [String(item.post_id), item]));
+      commentModeration = new Map((commentModerationResult.data || []).map(item => [String(item.comment_id), item]));
       const ids = [...new Set([...posts.map(post => post.user_id), ...comments.map(comment => comment.user_id)])];
       if (ids.length) {
         const profileResult = await supabase.from("profiles").select("id, username, display_name, avatar_url").in("id", ids);
@@ -723,7 +727,44 @@ async function renderCommunity(target) {
         details.appendChild(make("summary", null, "Ver comentários"));
         postComments.forEach(comment => {
           const commentProfile = profiles.get(comment.user_id);
-          details.appendChild(make("p", null, `${commentProfile?.display_name || commentProfile?.username || "Usuário"}: ${comment.content}`));
+          const moderationStatus = commentModeration.get(String(comment.id)) || {};
+          const commentRow = make("div", "admin-comment-row");
+          commentRow.appendChild(make("p", null, `${commentProfile?.display_name || commentProfile?.username || "Usuário"}: ${comment.content}`));
+          const commentControls = make("div", "admin-community-controls");
+          const commentStatus = make("small", null, moderationStatus.is_hidden ? "Oculto" : "Visível");
+          const commentButton = make("button", null, moderationStatus.is_hidden ? "Reexibir" : "Ocultar");
+          commentButton.type = "button";
+          commentButton.addEventListener("click", async () => {
+            const before = {...moderationStatus};
+            try {
+              const user = (await supabase.auth.getUser()).data.user;
+              if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+              const next = {
+                ...moderationStatus,
+                comment_id: String(comment.id),
+                is_hidden: !Boolean(moderationStatus.is_hidden),
+                moderated_by: user.id,
+                moderated_at: new Date().toISOString()
+              };
+              const {data, error} = await supabase.from("community_comment_moderation").upsert(next).select().single();
+              if (error) throw error;
+              commentModeration.set(String(comment.id), data);
+              await recordAudit({
+                action: `${data.is_hidden ? "hide" : "unhide"}_comment`,
+                entityType: "community_comment",
+                entityId: String(comment.id),
+                beforeData: before,
+                afterData: data,
+                reason: `${data.is_hidden ? "Ocultação" : "Reexibição"} pela administração`
+              });
+              drawCommunity();
+            } catch (error) {
+              alert(`Não foi possível atualizar o comentário: ${error.message || "erro desconhecido"}`);
+            }
+          });
+          commentControls.append(commentButton, commentStatus);
+          commentRow.appendChild(commentControls);
+          details.appendChild(commentRow);
         });
         row.appendChild(details);
       }
