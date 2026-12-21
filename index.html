@@ -666,11 +666,12 @@ for (let i = 0; i < ids.length; i += 50) {
   }
 }
 // PESQUISA
+const searchInput = document.getElementById("searchInput");
+
 document.getElementById("searchForm")
   .addEventListener("submit", event => {
     event.preventDefault();
-    const search =
-      document.getElementById("searchInput").value.trim();
+    const search = searchInput.value.trim();
     if (search.length > 100) {
       document.getElementById("status").textContent =
         "A pesquisa deve ter no máximo 100 caracteres.";
@@ -679,6 +680,17 @@ document.getElementById("searchForm")
     if (search) {
       loadAnime(search);
     }
+  });
+
+document.querySelector('a[href="#inicio"]')
+  .addEventListener("click", event => {
+    event.preventDefault();
+    searchInput.value = "";
+    loadAnime();
+    document.getElementById("inicio").scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
   });
 // INICIALIZAÇÃO E AUTENTICAÇÃO
 supabase.auth.onAuthStateChange((_event, session) => {
