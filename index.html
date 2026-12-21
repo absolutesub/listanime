@@ -468,7 +468,7 @@ footer{
 </main>
 <section id="animeDetalhes" hidden aria-live="polite"></section>
 <section id="minhaLista" hidden>
-  <h2 class="section-title">Minha Lista</h2>
+  <h2 class="section-title" id="myListTitle">Minha Lista</h2>
   <p id="listaStatus">
     Entre na sua conta para visualizar seus animes.
   </p>
@@ -476,7 +476,7 @@ footer{
 </section>
 <section id="comunidade" hidden>
   <div class="community-layout">
-    <h2 class="section-title">
+    <h2 class="section-title" id="communityTitle">
       Comunidade ListAnime 🌎
     </h2>
     <p id="communityStatus">
@@ -540,13 +540,19 @@ const ANILIST_TIMEOUT_MS = 15000;
 
 async function carregarConteudoPublico() {
   try {
-    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "footer"]);
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "footer"]);
     if (error) return;
     const content = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
     const hero = content.get("home_hero");
+    const catalog = content.get("catalog");
+    const myList = content.get("my_list");
+    const community = content.get("community");
     const footer = content.get("footer");
     if (hero?.title) document.getElementById("homeHeroTitle").textContent = hero.title;
     if (hero?.description) document.getElementById("homeHeroDescription").textContent = hero.description;
+    if (catalog?.title) document.getElementById("catalogTitle").textContent = catalog.title;
+    if (myList?.title) document.getElementById("myListTitle").textContent = myList.title;
+    if (community?.title) document.getElementById("communityTitle").textContent = community.title;
     if (footer?.copyright) document.getElementById("siteFooterCopyright").textContent = footer.copyright;
     if (footer?.languages) document.getElementById("siteFooterLanguages").textContent = footer.languages;
   } catch (error) {
