@@ -606,6 +606,92 @@ async function renderLogs(target) {
   loadLogs();
 }
 
+async function renderCommunity(target) {
+  target.append(
+    make("p", "admin-module-kicker", "GERENCIAMENTO"),
+    make("h2", "admin-module-title", "Comunidade"),
+    make("p", "admin-module-description", "Consulte publicações e interações da comunidade. Ações de ocultar ou excluir serão liberadas depois das policies de moderação.")
+  );
+  const toolbar = make("div", "admin-users-toolbar");
+  const search = document.createElement("input");
+  search.className = "admin-user-search";
+  search.type = "search";
+  search.placeholder = "Pesquisar no conteúdo das publicações...";
+  const reload = make("button", null, "Atualizar");
+  reload.type = "button";
+  toolbar.append(search, reload);
+  const status = make("p", "admin-message", "Carregando publicações...");
+  const list = make("div", "admin-community-list");
+  target.append(toolbar, status, list);
+  let posts = [];
+  let profiles = new Map();
+  let comments = [];
+  let likes = [];
+  async function loadCommunity() {
+    reload.disabled = true;
+    list.replaceChildren();
+    try {
+      const [postResult, commentResult, likeResult] = await Promise.all([
+        supabase.from("posts").select("id, user_id, content, created_at").order("created_at", {ascending: false}).limit(100),
+        supabase.from("comments").select("id, post_id, user_id, content, created_at").order("created_at", {ascending: false}).limit(500),
+        supabase.from("post_likes").select("post_id, user_id").limit(1000)
+      ]);
+      if (postResult.error) throw postResult.error;
+      if (commentResult.error) throw commentResult.error;
+      if (likeResult.error) throw likeResult.error;
+      posts = postResult.data || [];
+      comments = commentResult.data || [];
+      likes = likeResult.data || [];
+      const ids = [...new Set([...posts.map(post => post.user_id), ...comments.map(comment => comment.user_id)])];
+      if (ids.length) {
+        const profileResult = await supabase.from("profiles").select("id, username, display_name, avatar_url").in("id", ids);
+        if (profileResult.error) throw profileResult.error;
+        profiles = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
+      }
+      drawCommunity();
+    } catch (error) {
+      status.textContent = `Não foi possível carregar a comunidade: ${error.message || "erro desconhecido"}`;
+    } finally {
+      reload.disabled = false;
+    }
+  }
+  function drawCommunity() {
+    const term = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    const filtered = posts.filter(post => String(post.content || "").toLowerCase().includes(term));
+    status.textContent = `${filtered.length} ${filtered.length === 1 ? "publicação" : "publicações"} ${filtered.length === 1 ? "exibida" : "exibidas"}.`;
+    if (!filtered.length) {
+      list.appendChild(make("div", "admin-panel-card", "Nenhuma publicação encontrada."));
+      return;
+    }
+    filtered.forEach(post => {
+      const profile = profiles.get(post.user_id);
+      const postComments = comments.filter(comment => comment.post_id === post.id);
+      const postLikes = likes.filter(like => like.post_id === post.id);
+      const row = make("article", "admin-community-row");
+      row.append(
+        make("strong", null, profile?.display_name || profile?.username || "Usuário"),
+        make("small", null, `${new Date(post.created_at).toLocaleString("pt-BR")} · ID ${post.id}`),
+        make("p", null, post.content),
+        make("span", null, `${postLikes.length} curtida${postLikes.length === 1 ? "" : "s"} · ${postComments.length} comentário${postComments.length === 1 ? "" : "s"}`)
+      );
+      if (postComments.length) {
+        const details = make("details", "admin-log-details");
+        details.appendChild(make("summary", null, "Ver comentários"));
+        postComments.forEach(comment => {
+          const commentProfile = profiles.get(comment.user_id);
+          details.appendChild(make("p", null, `${commentProfile?.display_name || commentProfile?.username || "Usuário"}: ${comment.content}`));
+        });
+        row.appendChild(details);
+      }
+      list.appendChild(row);
+    });
+  }
+  search.addEventListener("input", drawCommunity);
+  reload.addEventListener("click", loadCommunity);
+  loadCommunity();
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -690,6 +776,7 @@ function renderModule(key, target) {
   if (key === "animes") return renderAnimes(target);
   if (key === "permissions") return renderPermissions(target);
   if (key === "logs") return renderLogs(target);
+  if (key === "community") return renderCommunity(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
