@@ -175,6 +175,17 @@ main{padding:35px 6%}
 }
 .anime-detail-title{font-size:clamp(26px,4vw,42px);margin-bottom:16px}
 .anime-detail-meta,.anime-detail-genres{color:#c4b5fd;line-height:1.7;margin-bottom:16px}
+.anime-detail-panel{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:10px;
+  margin:12px 0 22px;
+  padding:15px;
+  background:#292238;
+  border-radius:9px;
+}
+.anime-detail-item{color:#ddd;line-height:1.5}
+.anime-detail-item strong{color:#c4b5fd}
 .anime-detail-description{color:#ddd;line-height:1.7;white-space:pre-line}
 .detail-status{color:#c4b5fd;margin-bottom:18px}
 @media(max-width:700px){
@@ -390,22 +401,6 @@ function validarUrlImagem(valor) {
   }
 }
 
-function validarUrlAniList(valor) {
-  if (typeof valor !== "string" || !valor) return "";
-  try {
-    const url = new URL(valor);
-    if (
-      url.protocol !== "https:" ||
-      !["anilist.co", "www.anilist.co"].includes(url.hostname)
-    ) {
-      return "";
-    }
-    return url.href;
-  } catch {
-    return "";
-  }
-}
-
 async function consultarAniList(query, variables) {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -463,7 +458,6 @@ async function loadAnime(search = "") {
           }
           episodes
           averageScore
-          siteUrl
         }
       }
     }
@@ -568,7 +562,6 @@ async function carregarMinhaLista() {
               large
             }
             episodes
-            siteUrl
           }
         }
       }
