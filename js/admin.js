@@ -11,6 +11,8 @@ function setAdminView(active) {
     const element = document.getElementById(id);
     if (element) element.hidden = active;
   });
+  const mount = document.getElementById("adminMount");
+  if (mount) mount.hidden = !active;
 }
 
 function make(tag, className, text) {
@@ -112,7 +114,7 @@ async function renderAdminPage() {
     const denied = make("section", "admin-page");
     denied.id = "adminPage";
     denied.appendChild(make("p", "admin-message", "Acesso restrito ao administrador."));
-    document.querySelector("main").prepend(denied);
+    document.getElementById("adminMount").appendChild(denied);
     renderingAdmin = false;
     return;
   }
@@ -214,7 +216,7 @@ async function renderAdminPage() {
   });
 
   area.appendChild(form);
-  document.querySelector("main").prepend(area);
+  document.getElementById("adminMount").appendChild(area);
   renderingAdmin = false;
 }
 
@@ -225,13 +227,14 @@ function updateAdminLink() {
 
 function showAdminError(error) {
   console.error("Erro ao abrir o painel administrativo:", error);
-  const main = document.querySelector("main");
-  if (!main) return;
+  const mount = document.getElementById("adminMount");
+  if (!mount) return;
+  setAdminView(true);
   document.getElementById("adminPage")?.remove();
   const area = make("section", "admin-page");
   area.id = "adminPage";
   area.appendChild(make("p", "admin-message", "Não foi possível carregar o painel administrativo."));
-  main.prepend(area);
+  mount.appendChild(area);
 }
 
 supabase.auth.onAuthStateChange(async (_event, session) => {
