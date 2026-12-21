@@ -95,6 +95,7 @@ main{padding:35px 6%}
   grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
   gap:20px;
 }
+.catalog-more{display:block;margin:28px auto 0;min-width:190px}
 .anime{
   background:#1d182b;
   border-radius:12px;
@@ -383,6 +384,7 @@ footer{
   </h2>
   <p id="status">Carregando animes...</p>
   <div class="grid" id="animeGrid"></div>
+  <button id="catalogMore" class="catalog-more" type="button" hidden>Carregar mais animes</button>
 </main>
 <section id="animeDetalhes" hidden aria-live="polite"></section>
 <section id="minhaLista">
@@ -441,6 +443,8 @@ const statusOptions = [
 // Controle de requisições simultâneas
 let animeRequest = 0;
 let listaRequest = 0;
+let animePage = 1;
+let animeSearch = "";
 const ANILIST_TIMEOUT_MS = 15000;
 
 function validarUrlImagem(valor) {
@@ -491,16 +495,25 @@ async function consultarAniList(query, variables) {
   return result.data;
 }
 // CATÁLOGO
-async function loadAnime(search = "") {
+async function loadAnime(search = "", append = false) {
   const request = ++animeRequest;
   const grid = document.getElementById("animeGrid");
   const status = document.getElementById("status");
   const title = document.getElementById("catalogTitle");
-  grid.replaceChildren();
-  status.textContent = "Buscando animes...";
+  const moreButton = document.getElementById("catalogMore");
+  if (!append) {
+    animePage = 1;
+    animeSearch = search;
+    grid.replaceChildren();
+  } else {
+    animePage += 1;
+  }
+  moreButton.hidden = true;
+  moreButton.disabled = true;
+  status.textContent = append ? "Carregando mais animes..." : "Buscando animes na AniList...";
   const query = `
-    query ($search: String) {
-      Page(page: 1, perPage: 24) {
+    query ($search: String, $page: Int) {
+      Page(page: $page, perPage: 24) {
         media(
           search: $search,
           type: ANIME,
@@ -522,17 +535,15 @@ async function loadAnime(search = "") {
   `;
   try {
     const data = await consultarAniList(query, {
-      search: search || null
+      search: animeSearch || null,
+      page: animePage
     });
     // Ignora respostas antigas
     if (request !== animeRequest) return;
-    const animes = data.Page.media;
-    title.textContent = search
-      ? "Resultados da pesquisa"
-      : "Animes em destaque";
-    status.textContent = animes.length + " animes encontrados.";
+    const animes = data.Page.media || [];
+    title.textContent = animeSearch ? "Resultados da pesquisa" : "Animes da AniList";
     if (!animes.length) {
-      status.textContent = "Nenhum anime encontrado.";
+      status.textContent = grid.children.length ? "Todos os resultados foram carregados." : "Nenhum anime encontrado.";
       return;
     }
     const {data: {user}} = await supabase.auth.getUser();
@@ -587,9 +598,13 @@ async function loadAnime(search = "") {
       card.append(img, info);
       grid.appendChild(card);
     });
+    status.textContent = `${grid.children.length} anime${grid.children.length === 1 ? "" : "s"} exibido${grid.children.length === 1 ? "" : "s"} pela AniList.`;
+    moreButton.hidden = animes.length < 24;
+    moreButton.disabled = false;
   } catch (error) {
     if (request !== animeRequest) return;
     status.textContent = "Não foi possível carregar os animes.";
+    moreButton.hidden = true;
     console.error(error);
   }
 }
@@ -754,6 +769,9 @@ for (let i = 0; i < ids.length; i += 50) {
 }
 // PESQUISA
 const searchInput = document.getElementById("searchInput");
+const catalogMore = document.getElementById("catalogMore");
+
+catalogMore.addEventListener("click", () => loadAnime(animeSearch, true));
 
 document.getElementById("searchForm")
   .addEventListener("submit", event => {
@@ -766,7 +784,17 @@ document.getElementById("searchForm")
     }
     if (search) {
       loadAnime(search);
+      window.location.hash = "catalogo";
     }
+  });
+
+document.querySelector('a[href="#catalogo"]')
+  .addEventListener("click", event => {
+    event.preventDefault();
+    searchInput.value = "";
+    loadAnime("");
+    window.location.hash = "catalogo";
+    document.getElementById("catalogo")?.scrollIntoView({behavior: "smooth"});
   });
 
 document.querySelector('a[href="#inicio"]')
