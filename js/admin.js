@@ -18,16 +18,12 @@ function validColor(value) {
 
 async function checkAdmin(session) {
   if (!session?.user) return false;
-  const { data, error } = await supabase
-    .from("admin_users")
-    .select("user_id")
-    .eq("user_id", session.user.id)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("is_admin");
   if (error) {
     console.error("Erro ao verificar administrador:", error);
     return false;
   }
-  return Boolean(data);
+  return data === true;
 }
 
 async function loadSettings() {
