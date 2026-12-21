@@ -181,7 +181,7 @@ async function criarPublicacao(conteudo) {
   if (error) throw error;
 }
 
-async function montarPublicacao(post) {
+async function montarPublicacao(post, moderationStatus = {}) {
   const perfil = await buscarPerfil(post.user_id);
   const curtidas = await carregarCurtidas(post.id);
   const comentarios = await carregarComentarios(post.id);
@@ -213,6 +213,24 @@ async function montarPublicacao(post) {
 
   identidade.append(nome, data);
   cabecalho.append(avatar, identidade);
+
+  if (moderationStatus.is_pinned || moderationStatus.is_featured) {
+    const badges = document.createElement("div");
+    badges.className = "post-moderation-badges";
+    if (moderationStatus.is_pinned) {
+      const badge = document.createElement("span");
+      badge.textContent = "Fixada";
+      badge.className = "post-badge post-badge-pinned";
+      badges.appendChild(badge);
+    }
+    if (moderationStatus.is_featured) {
+      const badge = document.createElement("span");
+      badge.textContent = "Destaque";
+      badge.className = "post-badge post-badge-featured";
+      badges.appendChild(badge);
+    }
+    cabecalho.appendChild(badges);
+  }
 
   const texto = document.createElement("p");
   texto.className = "post-text";
@@ -360,6 +378,20 @@ export async function carregarFeed(usuario = usuarioAtual) {
       if (result.error) throw result.error;
     });
     const visiblePosts = (posts || []).filter((_post, index) => visibilityResults[index].data !== false);
+    const { data: moderationRows, error: moderationError } = await supabase
+      .from("community_post_moderation")
+      .select("post_id, is_pinned, is_featured")
+      .eq("is_hidden", false);
+    if (moderationError) throw moderationError;
+    const moderationByPost = new Map((moderationRows || []).map(row => [String(row.post_id), row]));
+    visiblePosts.sort((a, b) => {
+      const moderationA = moderationByPost.get(String(a.id)) || {};
+      const moderationB = moderationByPost.get(String(b.id)) || {};
+      const priorityA = moderationA.is_pinned ? 2 : moderationA.is_featured ? 1 : 0;
+      const priorityB = moderationB.is_pinned ? 2 : moderationB.is_featured ? 1 : 0;
+      if (priorityA !== priorityB) return priorityB - priorityA;
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
 
     if (visiblePosts.length === 0) {
       feed.replaceChildren();
@@ -375,7 +407,7 @@ export async function carregarFeed(usuario = usuarioAtual) {
     const fragmento = document.createDocumentFragment();
 
     for (const post of visiblePosts) {
-      const card = await montarPublicacao(post);
+      const card = await montarPublicacao(post, moderationByPost.get(String(post.id)) || {});
 
       if (requestId !== feedRequestId) return;
 
