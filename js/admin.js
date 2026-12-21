@@ -431,7 +431,32 @@ async function renderAnimes(target) {
         collection.placeholder = "Coleção opcional";
         collection.maxLength = 80;
         collection.value = override.collection || "";
-        const save = make("button", null, "Salvar destaque");
+        const customTitle = document.createElement("input");
+        customTitle.className = "admin-collection-input";
+        customTitle.placeholder = "Título personalizado opcional";
+        customTitle.maxLength = 160;
+        customTitle.value = override.custom_title || "";
+        const customSynopsis = document.createElement("textarea");
+        customSynopsis.className = "admin-custom-synopsis";
+        customSynopsis.placeholder = "Sinopse personalizada opcional";
+        customSynopsis.maxLength = 10000;
+        customSynopsis.value = override.custom_synopsis || "";
+        const customCover = document.createElement("input");
+        customCover.className = "admin-collection-input";
+        customCover.placeholder = "URL da capa personalizada";
+        customCover.type = "url";
+        customCover.value = override.custom_cover_url || "";
+        const customBanner = document.createElement("input");
+        customBanner.className = "admin-collection-input";
+        customBanner.placeholder = "URL do banner personalizado";
+        customBanner.type = "url";
+        customBanner.value = override.custom_banner_url || "";
+        const customTrailer = document.createElement("input");
+        customTrailer.className = "admin-collection-input";
+        customTrailer.placeholder = "ID do trailer no YouTube";
+        customTrailer.maxLength = 100;
+        customTrailer.value = override.custom_trailer_url || "";
+        const save = make("button", null, "Salvar alterações");
         save.type = "button";
         save.addEventListener("click", async () => {
           save.disabled = true;
@@ -442,6 +467,11 @@ async function renderAnimes(target) {
               anilist_id: anime.id,
               featured_home: featured.checked,
               collection: collection.value.trim() || null,
+              custom_title: customTitle.value.trim() || null,
+              custom_synopsis: customSynopsis.value.trim() || null,
+              custom_cover_url: customCover.value.trim() || null,
+              custom_banner_url: customBanner.value.trim() || null,
+              custom_trailer_url: customTrailer.value.trim() || null,
               updated_by: user.id,
               updated_at: new Date().toISOString()
             });
@@ -453,7 +483,7 @@ async function renderAnimes(target) {
             save.disabled = false;
           }
         });
-        controls.append(featuredLabel, collection, save);
+        controls.append(featuredLabel, collection, customTitle, customSynopsis, customCover, customBanner, customTrailer, save);
         actions.append(link, id, controls);
         card.append(cover, info, actions);
         grid.appendChild(card);
