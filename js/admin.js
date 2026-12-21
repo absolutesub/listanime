@@ -806,6 +806,125 @@ async function renderCommunity(target) {
   loadCommunity();
 }
 
+async function renderReports(target) {
+  target.append(
+    make("p", "admin-module-kicker", "SEGURANÇA"),
+    make("h2", "admin-module-title", "Moderação e denúncias"),
+    make("p", "admin-module-description", "Analise denúncias da comunidade e registre cada decisão administrativa.")
+  );
+  const toolbar = make("div", "admin-users-toolbar");
+  const statusFilter = document.createElement("select");
+  statusFilter.className = "admin-log-filter";
+  [["", "Todos"], ["pending", "Pendentes"], ["reviewing", "Em análise"], ["resolved", "Resolvidas"], ["dismissed", "Descartadas"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    statusFilter.appendChild(option);
+  });
+  const reload = make("button", null, "Atualizar");
+  reload.type = "button";
+  toolbar.append(statusFilter, reload);
+  const status = make("p", "admin-message", "Carregando denúncias...");
+  const list = make("div", "admin-reports-list");
+  target.append(toolbar, status, list);
+  let reports = [];
+  let reporterProfiles = new Map();
+  async function loadReports() {
+    reload.disabled = true;
+    list.replaceChildren();
+    try {
+      let query = supabase.from("community_reports").select("id, reporter_id, post_id, comment_id, reason, details, status, reviewed_by, reviewed_at, resolution, created_at, updated_at").order("created_at", {ascending: false}).limit(200);
+      if (statusFilter.value) query = query.eq("status", statusFilter.value);
+      const {data, error} = await query;
+      if (error) throw error;
+      reports = data || [];
+      const reporterIds = [...new Set(reports.map(report => report.reporter_id).filter(Boolean))];
+      if (reporterIds.length) {
+        const profileResult = await supabase.from("profiles").select("id, username, display_name").in("id", reporterIds);
+        if (profileResult.error) throw profileResult.error;
+        reporterProfiles = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
+      }
+      drawReports();
+    } catch (error) {
+      status.textContent = `Não foi possível carregar as denúncias: ${error.message || "erro desconhecido"}`;
+    } finally {
+      reload.disabled = false;
+    }
+  }
+  function drawReports() {
+    list.replaceChildren();
+    status.textContent = `${reports.length} denúncia${reports.length === 1 ? "" : "s"} encontrada${reports.length === 1 ? "" : "s"}.`;
+    if (!reports.length) {
+      list.appendChild(make("div", "admin-panel-card", "Nenhuma denúncia encontrada para este filtro."));
+      return;
+    }
+    reports.forEach(report => {
+      const reporter = reporterProfiles.get(report.reporter_id);
+      const card = make("article", "admin-report-row");
+      const targetLabel = report.post_id ? `Publicação #${report.post_id}` : `Comentário #${report.comment_id}`;
+      card.append(
+        make("strong", null, `${targetLabel} · Denúncia #${report.id}`),
+        make("small", null, `${reporter?.display_name || reporter?.username || "Usuário"} · ${new Date(report.created_at).toLocaleString("pt-BR")}`),
+        make("span", null, `Motivo: ${report.reason}`),
+        make("p", null, report.details || "Nenhum detalhe informado.")
+      );
+      const controls = make("div", "admin-community-controls");
+      const decision = document.createElement("select");
+      decision.className = "admin-log-filter";
+      [["pending", "Pendente"], ["reviewing", "Em análise"], ["resolved", "Resolver"], ["dismissed", "Descartar"]].forEach(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        option.selected = report.status === value;
+        decision.appendChild(option);
+      });
+      const save = make("button", null, "Salvar decisão");
+      save.type = "button";
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        try {
+          const user = (await supabase.auth.getUser()).data.user;
+          if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+          const before = {...report};
+          const resolution = decision.value === "resolved" || decision.value === "dismissed"
+            ? window.prompt("Informe a resolução desta denúncia:", report.resolution || "")
+            : report.resolution;
+          if ((decision.value === "resolved" || decision.value === "dismissed") && resolution === null) return;
+          const update = {
+            status: decision.value,
+            reviewed_by: user.id,
+            reviewed_at: new Date().toISOString(),
+            resolution: resolution || null,
+            updated_at: new Date().toISOString()
+          };
+          const {data, error} = await supabase.from("community_reports").update(update).eq("id", report.id).select().single();
+          if (error) throw error;
+          await recordAudit({
+            action: "update_report",
+            entityType: report.post_id ? "community_post_report" : "community_comment_report",
+            entityId: String(report.id),
+            beforeData: before,
+            afterData: data,
+            reason: `Denúncia marcada como ${decision.value}`
+          });
+          report = data;
+          await loadReports();
+        } catch (error) {
+          alert(`Não foi possível salvar a decisão: ${error.message || "erro desconhecido"}`);
+        } finally {
+          save.disabled = false;
+        }
+      });
+      controls.append(decision, save);
+      card.appendChild(controls);
+      list.appendChild(card);
+    });
+  }
+  statusFilter.addEventListener("change", loadReports);
+  reload.addEventListener("click", loadReports);
+  loadReports();
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -891,6 +1010,7 @@ function renderModule(key, target) {
   if (key === "permissions") return renderPermissions(target);
   if (key === "logs") return renderLogs(target);
   if (key === "community") return renderCommunity(target);
+  if (key === "moderation") return renderReports(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
