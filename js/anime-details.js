@@ -44,8 +44,10 @@ async function fetchAnime(id) {
         endDate { year month day }
         source
         genres
+        tags { name }
         studios { nodes { name } }
         coverImage { extraLarge large }
+        bannerImage
         relations {
           edges {
             relationType
@@ -252,11 +254,24 @@ async function openAnimePage(id) {
       makeElement("p", "anime-detail-description", anime.description || "Sinopse não disponível.")
     );
 
+    const tags = makeElement("section", "detail-section");
+    tags.appendChild(makeElement("h2", "detail-section-title", "Tags"));
+    const tagList = makeElement("div", "anime-tag-list");
+    (anime.tags || []).slice(0, 12).forEach(tag => {
+      tagList.appendChild(makeElement("span", "anime-tag", tag.name));
+    });
+    if (!tagList.children.length) {
+      tagList.appendChild(makeElement("span", "anime-tag", "Sem tags cadastradas"));
+    }
+    tags.appendChild(tagList);
+
     const extra = makeElement("section", "detail-section");
     renderRelated(extra, anime);
     renderCharacters(extra, anime);
 
-    page.append(hero, information, statistics, synopsis, extra);
+    const banner = validImage(anime.bannerImage);
+    if (banner) page.style.setProperty("--anime-banner", `url("${banner}")`);
+    page.append(hero, information, statistics, synopsis, tags, extra);
     area.replaceChildren(backButton(), page);
   } catch (error) {
     console.error("Erro ao carregar detalhes do anime:", error);
