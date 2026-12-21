@@ -529,6 +529,7 @@ footer{
   <input id="articlesSearch" class="articles-search" type="search" maxlength="120" placeholder="Pesquisar notícias por título, resumo ou conteúdo...">
   <p id="articlesStatus">Carregando artigos...</p>
   <div id="articlesList" class="articles-list"></div>
+  <button id="articlesMore" class="catalog-more" type="button" hidden>Carregar mais notícias</button>
 </section>
 <section id="artigoDetalhes" hidden aria-live="polite"></section>
 <section id="adminMount" hidden aria-live="polite"></section>
@@ -879,13 +880,13 @@ async function carregarArtigosPublicos() {
   const list = document.getElementById("articlesList");
   const status = document.getElementById("articlesStatus");
   const search = document.getElementById("articlesSearch");
+  const moreButton = document.getElementById("articlesMore");
   if (!list || !status) return;
-  const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, cover_url, published_at").eq("status", "published").order("published_at", {ascending: false}).limit(30);
-  if (error) {
-    status.textContent = "Não foi possível carregar as notícias.";
-    return;
-  }
-  const articles = data || [];
+  const pageSize = 30;
+  let page = 0;
+  let articles = [];
+  let loading = false;
+  let hasMore = true;
   const render = () => {
     const query = (search?.value || "").trim().toLowerCase();
     const filtered = articles.filter(article => [article.title, article.excerpt, article.content].some(value => String(value || "").toLowerCase().includes(query)));
@@ -894,27 +895,53 @@ async function carregarArtigosPublicos() {
       ? `${filtered.length} artigo${filtered.length === 1 ? "" : "s"} encontrado${filtered.length === 1 ? "" : "s"}.`
       : "Nenhuma notícia encontrada para essa pesquisa.";
     filtered.forEach(article => {
-    const card = document.createElement("article");
-    card.className = "article-card";
-    if (article.cover_url) {
-      const image = document.createElement("img"); image.src = article.cover_url; image.alt = article.title; image.loading = "lazy"; card.appendChild(image);
-    }
-    const link = document.createElement("a");
-    link.className = "article-card-link";
-    link.href = `#noticia/${encodeURIComponent(article.slug)}`;
-    const heading = document.createElement("h3");
-    const date = document.createElement("small");
-    const excerpt = document.createElement("p");
-    heading.textContent = article.title;
-    date.textContent = new Date(article.published_at).toLocaleDateString("pt-BR");
-    excerpt.textContent = article.excerpt || article.content.slice(0, 180);
-    link.append(heading, date, excerpt);
-    card.appendChild(link);
-    list.appendChild(card);
+      const card = document.createElement("article");
+      card.className = "article-card";
+      if (article.cover_url) {
+        const image = document.createElement("img"); image.src = article.cover_url; image.alt = article.title; image.loading = "lazy"; card.appendChild(image);
+      }
+      const link = document.createElement("a");
+      link.className = "article-card-link";
+      link.href = `#noticia/${encodeURIComponent(article.slug)}`;
+      const heading = document.createElement("h3");
+      const date = document.createElement("small");
+      const excerpt = document.createElement("p");
+      heading.textContent = article.title;
+      date.textContent = new Date(article.published_at).toLocaleDateString("pt-BR");
+      excerpt.textContent = article.excerpt || (article.content || "").slice(0, 180);
+      link.append(heading, date, excerpt);
+      card.appendChild(link);
+      list.appendChild(card);
     });
+    if (moreButton) moreButton.hidden = !hasMore || Boolean(query);
   };
   if (search) search.oninput = render;
-  render();
+  if (moreButton) {
+    moreButton.onclick = async () => {
+      if (loading || !hasMore) return;
+      await carregarPagina();
+    };
+  }
+  const carregarPagina = async () => {
+    loading = true;
+    if (moreButton) { moreButton.disabled = true; moreButton.textContent = "Carregando..."; }
+    const from = page * pageSize;
+    const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, cover_url, published_at").eq("status", "published").order("published_at", {ascending: false}).range(from, from + pageSize - 1);
+    if (error) {
+      status.textContent = "Não foi possível carregar as notícias.";
+      loading = false;
+      if (moreButton) moreButton.disabled = false;
+      return;
+    }
+    const batch = data || [];
+    articles.push(...batch);
+    page += 1;
+    hasMore = batch.length === pageSize;
+    loading = false;
+    if (moreButton) { moreButton.disabled = false; moreButton.textContent = "Carregar mais notícias"; }
+    render();
+  };
+  await carregarPagina();
 }
 // CATÁLOGO
 async function loadAnime(search = "", append = false) {
