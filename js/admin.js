@@ -616,10 +616,18 @@ async function renderCommunity(target) {
   const search = document.createElement("input");
   search.className = "admin-user-search";
   search.type = "search";
-  search.placeholder = "Pesquisar no conteúdo das publicações...";
+  search.placeholder = "Pesquisar publicações, comentários ou usuários...";
+  const statusFilter = document.createElement("select");
+  statusFilter.className = "admin-log-filter";
+  [["", "Todos os status"], ["visible", "Visíveis"], ["hidden", "Ocultas"], ["pinned", "Fixadas"], ["featured", "Destacadas"]].forEach(([value, label]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    statusFilter.appendChild(option);
+  });
   const reload = make("button", null, "Atualizar");
   reload.type = "button";
-  toolbar.append(search, reload);
+  toolbar.append(search, statusFilter, reload);
   const status = make("p", "admin-message", "Carregando publicações...");
   const list = make("div", "admin-community-list");
   target.append(toolbar, status, list);
@@ -666,7 +674,28 @@ async function renderCommunity(target) {
   function drawCommunity() {
     const term = search.value.trim().toLowerCase();
     list.replaceChildren();
-    const filtered = posts.filter(post => String(post.content || "").toLowerCase().includes(term));
+    const filtered = posts.filter(post => {
+      const profile = profiles.get(post.user_id);
+      const postModeration = moderation.get(String(post.id)) || {};
+      const postComments = comments.filter(comment => comment.post_id === post.id);
+      const searchable = [
+        post.content,
+        post.user_id,
+        profile?.display_name,
+        profile?.username,
+        ...postComments.flatMap(comment => {
+          const commentProfile = profiles.get(comment.user_id);
+          return [comment.content, comment.user_id, commentProfile?.display_name, commentProfile?.username];
+        })
+      ].filter(Boolean).join(" ").toLowerCase();
+      const matchesTerm = !term || searchable.includes(term);
+      const matchesStatus = !statusFilter.value ||
+        (statusFilter.value === "visible" && !postModeration.is_hidden) ||
+        (statusFilter.value === "hidden" && postModeration.is_hidden) ||
+        (statusFilter.value === "pinned" && postModeration.is_pinned) ||
+        (statusFilter.value === "featured" && postModeration.is_featured);
+      return matchesTerm && matchesStatus;
+    });
     status.textContent = `${filtered.length} ${filtered.length === 1 ? "publicação" : "publicações"} ${filtered.length === 1 ? "exibida" : "exibidas"}.`;
     if (!filtered.length) {
       list.appendChild(make("div", "admin-panel-card", "Nenhuma publicação encontrada."));
@@ -772,6 +801,7 @@ async function renderCommunity(target) {
     });
   }
   search.addEventListener("input", drawCommunity);
+  statusFilter.addEventListener("change", drawCommunity);
   reload.addEventListener("click", loadCommunity);
   loadCommunity();
 }
