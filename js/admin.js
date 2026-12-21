@@ -1126,6 +1126,56 @@ async function renderListsAdmin(target) {
   loadLists();
 }
 
+async function renderAnalytics(target) {
+  target.append(
+    make("p", "admin-module-kicker", "INDICADORES"),
+    make("h2", "admin-module-title", "Analytics e relatórios"),
+    make("p", "admin-module-description", "Visualize indicadores agregados do ListAnime sem expor conteúdo individual dos usuários.")
+  );
+  const refresh = make("button", null, "Atualizar indicadores");
+  refresh.type = "button";
+  const status = make("p", "admin-message", "Carregando indicadores...");
+  const grid = make("div", "admin-stats-grid");
+  target.append(refresh, status, grid);
+  const metrics = [
+    ["profiles", "Usuários cadastrados", "Total de perfis"],
+    ["posts", "Publicações", "Total na comunidade"],
+    ["comments", "Comentários", "Interações publicadas"],
+    ["anime_list", "Itens nas listas", "Registros de acompanhamento"],
+    ["community_reports", "Denúncias", "Todas as denúncias"],
+    ["notifications", "Notificações", "Avisos criados"],
+    ["admin_audit_logs", "Ações auditadas", "Registros administrativos"],
+    ["anime_overrides", "Animes personalizados", "Overrides cadastrados"]
+  ];
+  async function loadAnalytics() {
+    refresh.disabled = true;
+    grid.replaceChildren();
+    try {
+      const results = await Promise.all(metrics.map(([table]) =>
+        supabase.from(table).select("*", {count: "exact", head: true})
+      ));
+      const failed = results.find(result => result.error);
+      if (failed?.error) throw failed.error;
+      metrics.forEach(([table, label, description], index) => {
+        const card = make("article", "admin-stat");
+        card.append(
+          make("span", "admin-stat-label", label),
+          make("strong", "admin-stat-value", String(results[index].count ?? 0)),
+          make("small", "admin-stat-description", description)
+        );
+        grid.appendChild(card);
+      });
+      status.textContent = `Atualizado em ${new Date().toLocaleString("pt-BR")}.`;
+    } catch (error) {
+      status.textContent = `Não foi possível carregar os indicadores: ${error.message || "erro desconhecido"}`;
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.addEventListener("click", loadAnalytics);
+  loadAnalytics();
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -1214,6 +1264,7 @@ function renderModule(key, target) {
   if (key === "moderation") return renderReports(target);
   if (key === "notifications") return renderNotificationsAdmin(target);
   if (key === "lists") return renderListsAdmin(target);
+  if (key === "analytics") return renderAnalytics(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
