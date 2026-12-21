@@ -1268,6 +1268,9 @@ async function renderContentAdmin(target) {
   form.className = "admin-form admin-panel-card";
   const heroTitle = document.createElement("input");
   const heroDescription = document.createElement("textarea");
+  const heroBanner = document.createElement("input");
+  heroBanner.type = "file";
+  heroBanner.accept = allowedTypes.join(",");
   const catalogTitle = document.createElement("input");
   const listTitle = document.createElement("input");
   const communityTitle = document.createElement("input");
@@ -1279,6 +1282,7 @@ async function renderContentAdmin(target) {
     field.maxLength = 500;
     form.appendChild(field);
   });
+  form.append(make("label", "admin-file-field", "Novo banner do hero"), heroBanner);
   const save = make("button", null, "Salvar conteúdo");
   save.type = "submit";
   const message = make("p", "admin-message", "Carregando conteúdo...");
@@ -1298,6 +1302,11 @@ async function renderContentAdmin(target) {
     communityTitle.value = original.community.title || "Comunidade ListAnime 🌎";
     footerCopyright.value = original.footer.copyright || "";
     footerLanguages.value = original.footer.languages || "";
+    if (original.home_hero.banner_url) {
+      const currentBanner = document.createElement("small");
+      currentBanner.textContent = "Banner atual configurado. Selecione um novo arquivo para substituir.";
+      form.insertBefore(currentBanner, save);
+    }
     message.textContent = "Conteúdo carregado.";
   } catch (error) {
     message.textContent = `Não foi possível carregar o conteúdo: ${error.message || "execute site-content.sql"}`;
@@ -1309,8 +1318,9 @@ async function renderContentAdmin(target) {
     try {
       const user = (await supabase.auth.getUser()).data.user;
       if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const uploadedBanner = await uploadAsset(heroBanner.files[0], "content/hero-banner");
       const updates = [
-        {content_key: "home_hero", content_value: {title: heroTitle.value.trim(), description: heroDescription.value.trim()}, updated_by: user.id},
+        {content_key: "home_hero", content_value: {title: heroTitle.value.trim(), description: heroDescription.value.trim(), banner_url: uploadedBanner || original.home_hero.banner_url || null}, updated_by: user.id},
         {content_key: "catalog", content_value: {title: catalogTitle.value.trim()}, updated_by: user.id},
         {content_key: "my_list", content_value: {title: listTitle.value.trim()}, updated_by: user.id},
         {content_key: "community", content_value: {title: communityTitle.value.trim()}, updated_by: user.id},
