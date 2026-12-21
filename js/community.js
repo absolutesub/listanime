@@ -9,6 +9,7 @@ const input = document.getElementById("postContent");
 let usuarioAtual = null;
 let feedRequestId = 0;
 let enviandoPublicacao = false;
+let statusModeracaoAtual = null;
 
 // Impede operações simultâneas na mesma publicação.
 const curtidasEmAndamento = new Set();
@@ -22,7 +23,29 @@ async function obterUsuario() {
   if (error) throw error;
 
   usuarioAtual = data.user;
+  if (usuarioAtual) {
+    const moderationResult = await supabase
+      .from("user_moderation")
+      .select("status, reason, suspended_until")
+      .eq("user_id", usuarioAtual.id)
+      .maybeSingle();
+    if (moderationResult.error) throw moderationResult.error;
+    statusModeracaoAtual = moderationResult.data || {status: "active"};
+  } else {
+    statusModeracaoAtual = null;
+  }
   return usuarioAtual;
+}
+
+async function verificarPermissaoComunidade(acao) {
+  if (!usuarioAtual) await obterUsuario();
+  const moderation = statusModeracaoAtual || {status: "active"};
+  if (moderation.status === "suspended") {
+    throw new Error(`Sua conta está suspensa para interações na comunidade${moderation.reason ? `: ${moderation.reason}` : "."}`);
+  }
+  if (moderation.status === "restricted" && ["publish", "comment", "report"].includes(acao)) {
+    throw new Error("Sua conta está restrita e não pode realizar esta ação na comunidade.");
+  }
 }
 
 function formatarData(data) {
@@ -85,6 +108,8 @@ async function curtirPublicacao(postId) {
     return;
   }
 
+  await verificarPermissaoComunidade("like");
+
   if (curtidasEmAndamento.has(postId)) {
     return;
   }
@@ -137,6 +162,8 @@ async function enviarComentario(postId, conteudo) {
     throw new Error("Entre na sua conta para comentar.");
   }
 
+  await verificarPermissaoComunidade("comment");
+
   const texto = conteudo.trim();
 
   if (!texto) return;
@@ -176,6 +203,8 @@ async function criarPublicacao(conteudo) {
     throw new Error("Entre na sua conta para publicar.");
   }
 
+  await verificarPermissaoComunidade("publish");
+
   const texto = conteudo.trim();
 
   if (!texto) {
@@ -196,6 +225,7 @@ async function denunciarConteudo({postId = null, commentId = null}) {
   if (!usuarioAtual) {
     throw new Error("Entre na sua conta para denunciar.");
   }
+  await verificarPermissaoComunidade("report");
   const motivo = window.prompt("Informe o motivo: spam, assedio, discurso_odio, conteudo_sexual, spoiler, desinformacao ou outro.");
   if (motivo === null) return;
   const motivoNormalizado = motivo.trim().toLowerCase().replaceAll(" ", "_");
@@ -525,6 +555,7 @@ if (form) {
 // Inicialização centralizada pela autenticação.
 supabase.auth.onAuthStateChange((_event, session) => {
   queueMicrotask(() => {
+    if (!session?.user) statusModeracaoAtual = null;
     carregarFeed(session?.user ?? null);
   });
 });
