@@ -119,6 +119,7 @@ main{padding:35px 6%}
   font-size:12px;
   color:#b8accb;
 }
+.season-featured-badge{display:inline-block!important;width:max-content;margin-top:6px;padding:4px 7px;border-radius:5px;background:#6d45b5;color:#fff!important;font-size:10px!important;font-weight:700}
 .info a{
   display:inline-block;
   margin-top:10px;
@@ -266,6 +267,7 @@ main{padding:35px 6%}
 .admin-user-id{font-size:10px;color:#837896;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .admin-role-controls{display:flex;align-items:center;gap:8px}.admin-role-select{padding:9px;border:1px solid #4b3a6c;border-radius:7px;background:#302641;color:#fff;text-transform:capitalize}.admin-role-controls button{padding:9px 12px;font-size:12px}.admin-role-controls button:disabled{opacity:.45}
 .admin-anime-results{display:grid;gap:10px;margin-top:14px}.admin-anime-card{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px;background:#211a30;border:1px solid #3b2e51;border-radius:11px}.admin-anime-card>img{width:76px;height:100px;object-fit:cover;border-radius:7px;background:#302641}.admin-anime-card-info{display:grid;gap:6px;min-width:0}.admin-anime-card-info strong{font-size:15px;overflow-wrap:anywhere}.admin-anime-card-info small{color:#a99db9;line-height:1.4}.admin-anime-actions{display:grid;justify-items:end;gap:8px}.admin-anime-actions a{color:#c4a5fd;text-decoration:none;font-size:12px}.admin-anime-actions code{color:#837896;font-size:10px}
+.admin-anime-edit-controls{display:grid;gap:7px;justify-items:end}.admin-featured-label{display:flex;align-items:center;gap:6px;color:#d9d1e3;font-size:12px}.admin-collection-input{width:180px;padding:8px;border:1px solid #4b3a6c;border-radius:7px;background:#302641;color:#fff}.admin-anime-edit-controls button{padding:8px 11px;font-size:12px}
 .admin-help{color:#c4b5fd;margin:-12px 0 22px}
 .admin-form{display:grid;gap:10px}
 .admin-form>label:not(.admin-file-field){font-weight:bold;color:#ddd;margin-top:8px}
@@ -301,6 +303,7 @@ main{padding:35px 6%}
   .admin-anime-card{grid-template-columns:58px minmax(0,1fr)}
   .admin-anime-card>img{width:58px;height:78px}
   .admin-anime-actions{grid-column:2;justify-items:start;display:flex;gap:10px;align-items:center}
+  .admin-anime-edit-controls{justify-items:start}.admin-collection-input{width:100%;max-width:220px}
 }
 .community-layout{
   max-width:750px;
@@ -594,8 +597,21 @@ async function loadCurrentSeason() {
       status.textContent = "Nenhum anime atual foi encontrado na AniList.";
       return;
     }
+    let overrides = [];
+    try {
+      const overrideResult = await supabase
+        .from("anime_overrides")
+        .select("anilist_id, featured_home, collection, custom_title")
+        .in("anilist_id", animes.map(anime => anime.id));
+      if (!overrideResult.error) overrides = overrideResult.data || [];
+    } catch (overrideError) {
+      console.warn("Não foi possível carregar destaques personalizados:", overrideError);
+    }
+    const overrideMap = new Map(overrides.map(item => [item.anilist_id, item]));
+    animes.sort((first, second) => Number(overrideMap.get(second.id)?.featured_home === true) - Number(overrideMap.get(first.id)?.featured_home === true));
     animes.forEach(anime => {
-      const name = anime.title?.english || anime.title?.romaji || "Anime sem título";
+      const override = overrideMap.get(anime.id);
+      const name = override?.custom_title || anime.title?.english || anime.title?.romaji || "Anime sem título";
       const card = document.createElement("article");
       card.className = "anime";
       const img = document.createElement("img");
@@ -608,6 +624,12 @@ async function loadCurrentSeason() {
       heading.textContent = name;
       const details = document.createElement("p");
       details.textContent = `${anime.episodes || "A confirmar"} episódios · Nota: ${anime.averageScore || "N/A"}`;
+      if (override?.featured_home === true) {
+        const featured = document.createElement("p");
+        featured.className = "season-featured-badge";
+        featured.textContent = override.collection || "Em destaque";
+        info.appendChild(featured);
+      }
       const link = document.createElement("a");
       link.href = `#anime/${anime.id}`;
       link.textContent = "Ver detalhes no ListAnime";
