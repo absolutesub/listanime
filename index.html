@@ -493,6 +493,8 @@ const animes = [];
 
 // Busca os animes em lotes de até 50 IDs.
 for (let i = 0; i < ids.length; i += 50) {
+
+  // Verifica se a requisição ainda é válida.
   if (request !== listaRequest) return;
 
   const lote = ids.slice(i, i + 50);
@@ -501,9 +503,12 @@ for (let i = 0; i < ids.length; i += 50) {
     ids: lote
   });
 
+  // Evita utilizar respostas de requisições antigas.
   if (request !== listaRequest) return;
 
-  animes.push(...data.Page.media);
+  if (data?.Page?.media) {
+    animes.push(...data.Page.media);
+  }
 }
     const mapa = new Map(
       animes.map(anime => [anime.id, anime])
