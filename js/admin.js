@@ -1258,6 +1258,66 @@ async function renderSecurity(target) {
   loadSecurity();
 }
 
+async function renderContentAdmin(target) {
+  target.append(
+    make("p", "admin-module-kicker", "EDITORIAL"),
+    make("h2", "admin-module-title", "Gerenciamento de conteúdo"),
+    make("p", "admin-module-description", "Edite textos públicos do ListAnime sem alterar o código-fonte.")
+  );
+  const form = document.createElement("form");
+  form.className = "admin-form admin-panel-card";
+  const heroTitle = document.createElement("input");
+  const heroDescription = document.createElement("textarea");
+  const footerCopyright = document.createElement("input");
+  const footerLanguages = document.createElement("input");
+  [["Título principal", heroTitle], ["Descrição principal", heroDescription], ["Texto do rodapé", footerCopyright], ["Idiomas do rodapé", footerLanguages]].forEach(([label, field]) => {
+    form.appendChild(make("label", null, label));
+    field.required = true;
+    field.maxLength = 500;
+    form.appendChild(field);
+  });
+  const save = make("button", null, "Salvar conteúdo");
+  save.type = "submit";
+  const message = make("p", "admin-message", "Carregando conteúdo...");
+  form.append(save, message);
+  target.appendChild(form);
+  let original = {};
+  try {
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value, updated_at").in("content_key", ["home_hero", "footer"]);
+    if (error) throw error;
+    const byKey = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
+    original = {home_hero: byKey.get("home_hero") || {}, footer: byKey.get("footer") || {}};
+    heroTitle.value = original.home_hero.title || "";
+    heroDescription.value = original.home_hero.description || "";
+    footerCopyright.value = original.footer.copyright || "";
+    footerLanguages.value = original.footer.languages || "";
+    message.textContent = "Conteúdo carregado.";
+  } catch (error) {
+    message.textContent = `Não foi possível carregar o conteúdo: ${error.message || "execute site-content.sql"}`;
+  }
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    save.disabled = true;
+    message.textContent = "Salvando...";
+    try {
+      const user = (await supabase.auth.getUser()).data.user;
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const updates = [
+        {content_key: "home_hero", content_value: {title: heroTitle.value.trim(), description: heroDescription.value.trim()}, updated_by: user.id},
+        {content_key: "footer", content_value: {copyright: footerCopyright.value.trim(), languages: footerLanguages.value.trim()}, updated_by: user.id}
+      ];
+      const {data, error} = await supabase.from("site_content").upsert(updates).select();
+      if (error) throw error;
+      await recordAudit({action: "update", entityType: "site_content", entityId: "home_hero,footer", beforeData: original, afterData: data, reason: "Conteúdo público atualizado"});
+      message.textContent = "Conteúdo salvo. Recarregue a página pública para visualizar.";
+    } catch (error) {
+      message.textContent = error.message || "Não foi possível salvar o conteúdo.";
+    } finally {
+      save.disabled = false;
+    }
+  });
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -1348,6 +1408,7 @@ function renderModule(key, target) {
   if (key === "lists") return renderListsAdmin(target);
   if (key === "analytics") return renderAnalytics(target);
   if (key === "security") return renderSecurity(target);
+  if (key === "content") return renderContentAdmin(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
