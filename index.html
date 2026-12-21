@@ -7,6 +7,12 @@
 <meta name="description" content="ListAnime — sua comunidade de animes, notícias e artigos.">
 <meta property="og:title" content="ListAnime — Sua comunidade de animes">
 <meta property="og:description" content="ListAnime — sua comunidade de animes, notícias e artigos.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ListAnime — Sua comunidade de animes">
+<meta name="twitter:description" content="ListAnime — sua comunidade de animes, notícias e artigos.">
+<meta name="twitter:image" content="">
 <title>ListAnime — Sua comunidade de animes</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -738,14 +744,24 @@ function mostrarPagina(id) {
   document.getElementById("animeDetalhes")?.setAttribute("hidden", "");
 }
 
-function atualizarMetaArtigo(title = "ListAnime — Sua comunidade de animes", description = "ListAnime — sua comunidade de animes, notícias e artigos.") {
+function atualizarMetaArtigo(title = "ListAnime — Sua comunidade de animes", description = "ListAnime — sua comunidade de animes, notícias e artigos.", image = "") {
   document.title = title;
   const descriptionMeta = document.querySelector('meta[name="description"]');
   const ogTitle = document.querySelector('meta[property="og:title"]');
   const ogDescription = document.querySelector('meta[property="og:description"]');
+  const ogType = document.querySelector('meta[property="og:type"]');
+  const ogImage = document.querySelector('meta[property="og:image"]');
+  const twitterTitle = document.querySelector('meta[name="twitter:title"]');
+  const twitterDescription = document.querySelector('meta[name="twitter:description"]');
+  const twitterImage = document.querySelector('meta[name="twitter:image"]');
   if (descriptionMeta) descriptionMeta.content = description;
   if (ogTitle) ogTitle.content = title;
   if (ogDescription) ogDescription.content = description;
+  if (ogType) ogType.content = image ? "article" : "website";
+  if (ogImage) ogImage.content = image;
+  if (twitterTitle) twitterTitle.content = title;
+  if (twitterDescription) twitterDescription.content = description;
+  if (twitterImage) twitterImage.content = image;
 }
 
 async function carregarArtigoPublico(slug) {
@@ -772,7 +788,7 @@ async function carregarArtigoPublico(slug) {
     page.appendChild(message);
     return;
   }
-  atualizarMetaArtigo(`${article.title} — ListAnime`, article.excerpt || article.content?.slice(0, 160) || "Notícias e artigos do ListAnime.");
+  atualizarMetaArtigo(`${article.title} — ListAnime`, article.excerpt || article.content?.slice(0, 160) || "Notícias e artigos do ListAnime.", article.cover_url || "");
   const articlePage = document.createElement("article");
   articlePage.className = "article-detail-page";
   const back = document.createElement("button");
