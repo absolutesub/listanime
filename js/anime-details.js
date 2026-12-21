@@ -1,3 +1,5 @@
+import { supabase } from "./supabase.js";
+
 const endpoint = "https://graphql.anilist.co";
 const timeoutMs = 15000;
 
@@ -15,6 +17,16 @@ function validImage(value) {
     return url.protocol === "https:" && url.hostname.endsWith(".anilist.co")
       ? url.href
       : "";
+  } catch {
+    return "";
+  }
+}
+
+function validCustomImage(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : "";
   } catch {
     return "";
   }
@@ -114,7 +126,7 @@ function dateOf(date) {
 }
 
 function showMainSections(show) {
-  ["catalogo", "minhaLista", "comunidade"].forEach(id => {
+  ["homeTemporada", "catalogo", "minhaLista", "comunidade"].forEach(id => {
     const element = document.getElementById(id);
     if (element) element.hidden = show;
   });
@@ -204,11 +216,22 @@ async function openAnimePage(id) {
       return;
     }
 
-    const title = titleOf(anime);
+    let override = null;
+    try {
+      const result = await supabase
+        .from("anime_overrides")
+        .select("custom_title, custom_synopsis, custom_cover_url, custom_banner_url, custom_trailer_url")
+        .eq("anilist_id", anime.id)
+        .maybeSingle();
+      if (!result.error) override = result.data;
+    } catch (overrideError) {
+      console.warn("Não foi possível carregar personalizações do anime:", overrideError);
+    }
+    const title = override?.custom_title || titleOf(anime);
     const page = makeElement("div", "anime-detail-page");
     const hero = makeElement("article", "anime-detail-card");
     const image = document.createElement("img");
-    image.src = validImage(anime.coverImage?.extraLarge || anime.coverImage?.large);
+    image.src = validCustomImage(override?.custom_cover_url) || validImage(anime.coverImage?.extraLarge || anime.coverImage?.large);
     image.alt = title;
     image.loading = "lazy";
 
@@ -250,7 +273,7 @@ async function openAnimePage(id) {
     statistics.appendChild(statsPanel);
 
     const synopsis = makeElement("section", "detail-section");
-    const synopsisText = makeElement("p", "anime-detail-description synopsis-collapsed", anime.description || "Sinopse não disponível.");
+    const synopsisText = makeElement("p", "anime-detail-description synopsis-collapsed", override?.custom_synopsis || anime.description || "Sinopse não disponível.");
     const synopsisToggle = makeElement("button", "synopsis-toggle", "Mostrar sinopse completa");
     synopsisToggle.type = "button";
     synopsisToggle.addEventListener("click", () => {
@@ -261,9 +284,11 @@ async function openAnimePage(id) {
 
     const trailer = makeElement("section", "detail-section");
     trailer.appendChild(makeElement("h2", "detail-section-title", "Trailer"));
-    if (anime.trailer?.site === "youtube" && anime.trailer.id) {
+    const customTrailerId = /^[A-Za-z0-9_-]{6,20}$/.test(override?.custom_trailer_url || "") ? override.custom_trailer_url : "";
+    const trailerId = customTrailerId || (anime.trailer?.site === "youtube" ? anime.trailer.id : "");
+    if (trailerId) {
       const frame = document.createElement("iframe");
-      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(anime.trailer.id)}`;
+      frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailerId)}`;
       frame.title = `Trailer de ${title}`;
       frame.loading = "lazy";
       frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
@@ -289,7 +314,7 @@ async function openAnimePage(id) {
     renderRelated(extra, anime);
     renderCharacters(extra, anime);
 
-    const banner = validImage(anime.bannerImage);
+    const banner = validCustomImage(override?.custom_banner_url) || validImage(anime.bannerImage);
     if (banner) page.style.setProperty("--anime-banner", `url("${banner}")`);
     page.append(hero, information, statistics, synopsis, trailer, tags, extra);
     area.replaceChildren(backButton(), page);
@@ -308,7 +333,6 @@ function handleRoute() {
     openAnimePage(match[1]);
     return;
   }
-  showMainSections(false);
   showDetailsArea(false);
 }
 
