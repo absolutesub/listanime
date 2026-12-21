@@ -360,7 +360,7 @@ async function renderPermissions(target) {
     }
   } catch (error) {
     console.error("Não foi possível carregar cargos:", error);
-    status.textContent = "Não foi possível carregar os cargos. Confirme se o SQL admin-roles.sql foi executado.";
+    status.textContent = `Não foi possível carregar os cargos: ${error.message || "erro desconhecido"}`;
   }
 }
 
