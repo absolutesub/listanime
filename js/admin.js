@@ -171,6 +171,67 @@ function renderPlaceholder(target, title, description, features) {
   target.appendChild(panel);
 }
 
+async function renderUsers(target) {
+  target.append(
+    make("p", "admin-module-kicker", "GERENCIAMENTO"),
+    make("h2", "admin-module-title", "Usuários do ListAnime"),
+    make("p", "admin-module-description", "Consulte os perfis cadastrados. E-mails, banimentos e permissões serão adicionados depois por funções seguras do Supabase.")
+  );
+  const toolbar = make("div", "admin-users-toolbar");
+  const search = document.createElement("input");
+  search.className = "admin-user-search";
+  search.type = "search";
+  search.placeholder = "Pesquisar por nome ou username...";
+  toolbar.appendChild(search);
+  const status = make("p", "admin-message", "Carregando perfis...");
+  target.append(toolbar, status);
+  const list = make("div", "admin-users-list");
+  target.appendChild(list);
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_url, bio")
+      .limit(200);
+    if (error) throw error;
+    const profiles = data || [];
+    const draw = () => {
+      const term = search.value.trim().toLowerCase();
+      list.replaceChildren();
+      const filtered = profiles.filter(profile =>
+        [profile.display_name, profile.username, profile.id]
+          .filter(Boolean)
+          .some(value => String(value).toLowerCase().includes(term))
+      );
+      status.textContent = `${filtered.length} perfil${filtered.length === 1 ? "" : "s"} exibido${filtered.length === 1 ? "" : "s"}.`;
+      if (!filtered.length) {
+        list.appendChild(make("div", "admin-panel-card", "Nenhum perfil encontrado."));
+        return;
+      }
+      filtered.forEach(profile => {
+        const row = make("article", "admin-user-row");
+        const avatar = document.createElement("img");
+        avatar.className = "admin-user-avatar";
+        avatar.src = profile.avatar_url || "https://placehold.co/80x80/302641/c4a5fd?text=U";
+        avatar.alt = `Avatar de ${profile.display_name || profile.username || "usuário"}`;
+        const identity = make("div", "admin-user-identity");
+        identity.append(
+          make("strong", null, profile.display_name || "Sem nome de exibição"),
+          make("span", null, `@${profile.username || "sem-username"}`),
+          make("small", null, profile.bio || "Sem biografia cadastrada")
+        );
+        const id = make("code", "admin-user-id", profile.id);
+        row.append(avatar, identity, id);
+        list.appendChild(row);
+      });
+    };
+    search.addEventListener("input", draw);
+    draw();
+  } catch (error) {
+    console.error("Não foi possível carregar os usuários:", error);
+    status.textContent = "Não foi possível carregar os perfis. Verifique as policies RLS da tabela profiles.";
+  }
+}
+
 function buildSettingsForm(area) {
   const form = document.createElement("form");
   form.className = "admin-form";
@@ -251,6 +312,7 @@ function buildSettingsForm(area) {
 function renderModule(key, target) {
   target.replaceChildren();
   if (key === "overview") return renderOverview(target);
+  if (key === "users") return renderUsers(target);
   if (key === "settings") {
     target.append(
       make("p", "admin-module-kicker", "IDENTIDADE DO SITE"),
