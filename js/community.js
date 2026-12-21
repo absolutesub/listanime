@@ -121,8 +121,6 @@ async function curtirPublicacao(postId) {
   }
 }
 
-
-
 async function enviarComentario(postId, conteudo) {
   if (!usuarioAtual) {
     throw new Error("Entre na sua conta para comentar.");
@@ -130,9 +128,7 @@ async function enviarComentario(postId, conteudo) {
 
   const texto = conteudo.trim();
 
-  if (!texto) {
-    return;
-  }
+  if (!texto) return;
 
   if (texto.length > 1000) {
     throw new Error("O comentário deve ter no máximo 1000 caracteres.");
@@ -163,7 +159,6 @@ async function enviarComentario(postId, conteudo) {
     comentariosEmAndamento.delete(postId);
   }
 }
-
 
 async function criarPublicacao(conteudo) {
   if (!usuarioAtual) {
