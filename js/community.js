@@ -10,6 +10,9 @@ let usuarioAtual = null;
 let feedRequestId = 0;
 let enviandoPublicacao = false;
 
+// Impede operações simultâneas na mesma publicação.
+const curtidasEmAndamento = new Set();
+
 async function obterUsuario() {
   const { data, error } = await supabase.auth.getUser();
 
