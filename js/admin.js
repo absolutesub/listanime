@@ -1430,53 +1430,80 @@ async function renderArticlesAdmin(target) {
   form.append(create, cancelEdit, formStatus);
   const listStatus = make("p", "admin-message", "Carregando artigos...");
   const list = make("div", "admin-articles-list");
-  target.append(form, listStatus, list);
+  const toolbar = make("div", "admin-users-toolbar");
+  const search = document.createElement("input");
+  search.className = "admin-user-search";
+  search.placeholder = "Pesquisar por título, slug ou resumo...";
+  search.maxLength = 120;
+  const statusFilter = document.createElement("select");
+  statusFilter.className = "admin-log-filter";
+  [["all", "Todos os status"], ["draft", "Rascunhos"], ["published", "Publicados"], ["archived", "Arquivados"]].forEach(([value, label]) => {
+    const option = document.createElement("option"); option.value = value; option.textContent = label; statusFilter.appendChild(option);
+  });
+  toolbar.append(search, statusFilter);
+  target.append(form, toolbar, listStatus, list);
+  let articles = [];
+  function renderArticleList() {
+    const query = search.value.trim().toLowerCase();
+    const selectedStatus = statusFilter.value;
+    const filtered = articles.filter(article => {
+      const matchesQuery = !query || [article.title, article.slug, article.excerpt].some(value => String(value || "").toLowerCase().includes(query));
+      return matchesQuery && (selectedStatus === "all" || article.status === selectedStatus);
+    });
+    list.replaceChildren();
+    listStatus.textContent = `${filtered.length} de ${articles.length} artigo${articles.length === 1 ? "" : "s"}.`;
+    filtered.forEach(article => {
+      renderArticle(article);
+    });
+  }
+  search.addEventListener("input", renderArticleList);
+  statusFilter.addEventListener("change", renderArticleList);
+  function renderArticle(article) {
+    const row = make("article", "admin-article-row");
+    row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}`), make("p", null, article.excerpt || "Sem resumo."));
+    const controls = make("div", "admin-community-controls");
+    const edit = make("button", null, "Editar");
+    edit.type = "button";
+    edit.addEventListener("click", () => {
+      editingArticle = article;
+      title.value = article.title || "";
+      slug.value = article.slug || "";
+      excerpt.value = article.excerpt || "";
+      content.value = article.content || "";
+      statusField.value = article.status || "draft";
+      cover.value = "";
+      create.textContent = "Atualizar artigo";
+      cancelEdit.hidden = false;
+      formStatus.textContent = `Editando: ${article.title}`;
+      form.scrollIntoView({behavior: "smooth", block: "start"});
+    });
+    const change = document.createElement("select");
+    change.className = "admin-log-filter";
+    [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
+      const option = document.createElement("option"); option.value = value; option.textContent = label; option.selected = article.status === value; change.appendChild(option);
+    });
+    const saveStatus = make("button", null, "Atualizar status");
+    saveStatus.type = "button";
+    saveStatus.addEventListener("click", async () => {
+      saveStatus.disabled = true;
+      try {
+        const before = {...article};
+        const {data: updated, error: updateError} = await supabase.from("site_articles").update({status: change.value, updated_at: new Date().toISOString()}).eq("id", article.id).select().single();
+        if (updateError) throw updateError;
+        await recordAudit({action: "update", entityType: "site_article", entityId: String(article.id), beforeData: before, afterData: updated, reason: "Status de artigo atualizado"});
+        loadArticles();
+      } catch (error) { listStatus.textContent = error.message || "Não foi possível atualizar o artigo."; } finally { saveStatus.disabled = false; }
+    });
+    controls.append(edit, change, saveStatus); row.appendChild(controls); list.appendChild(row);
+  }
   async function loadArticles() {
     const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, status, cover_url, author_id, published_at, created_at, updated_at").order("created_at", {ascending: false}).limit(100);
     if (error) {
       listStatus.textContent = `Não foi possível carregar artigos: ${error.message || "execute site-articles.sql"}`;
       return;
     }
-    listStatus.textContent = `${(data || []).length} artigo${(data || []).length === 1 ? "" : "s"}.`;
-    list.replaceChildren();
-    (data || []).forEach(article => {
-      const row = make("article", "admin-article-row");
-      row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}`), make("p", null, article.excerpt || "Sem resumo."));
-      const controls = make("div", "admin-community-controls");
-      const edit = make("button", null, "Editar");
-      edit.type = "button";
-      edit.addEventListener("click", () => {
-        editingArticle = article;
-        title.value = article.title || "";
-        slug.value = article.slug || "";
-        excerpt.value = article.excerpt || "";
-        content.value = article.content || "";
-        statusField.value = article.status || "draft";
-        cover.value = "";
-        create.textContent = "Atualizar artigo";
-        cancelEdit.hidden = false;
-        formStatus.textContent = `Editando: ${article.title}`;
-        form.scrollIntoView({behavior: "smooth", block: "start"});
-      });
-      const change = document.createElement("select");
-      change.className = "admin-log-filter";
-      [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
-        const option = document.createElement("option"); option.value = value; option.textContent = label; option.selected = article.status === value; change.appendChild(option);
-      });
-      const saveStatus = make("button", null, "Atualizar status");
-      saveStatus.type = "button";
-      saveStatus.addEventListener("click", async () => {
-        saveStatus.disabled = true;
-        try {
-          const before = {...article};
-          const {data: updated, error: updateError} = await supabase.from("site_articles").update({status: change.value, updated_at: new Date().toISOString()}).eq("id", article.id).select().single();
-          if (updateError) throw updateError;
-          await recordAudit({action: "update", entityType: "site_article", entityId: String(article.id), beforeData: before, afterData: updated, reason: "Status de artigo atualizado"});
-          loadArticles();
-        } catch (error) { listStatus.textContent = error.message || "Não foi possível atualizar o artigo."; } finally { saveStatus.disabled = false; }
-      });
-      controls.append(edit, change, saveStatus); row.appendChild(controls); list.appendChild(row);
-    });
+    articles = data || [];
+    renderArticleList();
   }
   cancelEdit.addEventListener("click", () => {
     editingArticle = null;
