@@ -1420,6 +1420,8 @@ async function renderArticlesAdmin(target) {
   const cover = document.createElement("input");
   cover.type = "file";
   cover.accept = allowedTypes.join(",");
+  const publishAt = document.createElement("input");
+  publishAt.type = "datetime-local";
   const statusField = document.createElement("select");
   let editingArticle = null;
   [["draft", "Rascunho"], ["published", "Publicado"], ["archived", "Arquivado"]].forEach(([value, label]) => {
@@ -1433,7 +1435,7 @@ async function renderArticlesAdmin(target) {
     field.required = label !== "Resumo";
     field.maxLength = label === "Conteúdo" ? 20000 : 500;
   });
-  form.append(make("label", "admin-file-field", "Capa opcional"), cover, make("label", null, "Status"), statusField);
+  form.append(make("label", "admin-file-field", "Capa opcional"), cover, make("label", null, "Status"), statusField, make("label", null, "Publicar em (opcional)"), publishAt);
   const create = make("button", null, "Salvar artigo");
   create.type = "submit";
   const cancelEdit = make("button", null, "Cancelar edição");
@@ -1509,7 +1511,8 @@ async function renderArticlesAdmin(target) {
   });
   function renderArticle(article) {
     const row = make("article", "admin-article-row");
-    row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}`), make("p", null, article.excerpt || "Sem resumo."));
+    const schedule = article.published_at ? ` · ${new Date(article.published_at).toLocaleString("pt-BR")}` : "";
+    row.append(make("strong", null, article.title), make("small", null, `${article.slug} · ${article.status}${schedule}`), make("p", null, article.excerpt || "Sem resumo."));
     const controls = make("div", "admin-community-controls");
     const edit = make("button", null, "Editar");
     edit.type = "button";
@@ -1520,6 +1523,7 @@ async function renderArticlesAdmin(target) {
       excerpt.value = article.excerpt || "";
       content.value = article.content || "";
       statusField.value = article.status || "draft";
+      publishAt.value = article.published_at ? new Date(article.published_at).toISOString().slice(0, 16) : "";
       cover.value = "";
       create.textContent = "Atualizar artigo";
       cancelEdit.hidden = false;
@@ -1567,7 +1571,7 @@ async function renderArticlesAdmin(target) {
       const user = (await supabase.auth.getUser()).data.user;
       if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
       const newCoverUrl = await uploadAsset(cover.files[0], `content/article-cover-${editingArticle?.id || "new"}`);
-      const payload = {slug: slug.value.trim(), title: title.value.trim(), excerpt: excerpt.value.trim() || null, content: content.value.trim(), status: statusField.value, updated_at: new Date().toISOString()};
+      const payload = {slug: slug.value.trim(), title: title.value.trim(), excerpt: excerpt.value.trim() || null, content: content.value.trim(), status: statusField.value, published_at: publishAt.value ? new Date(publishAt.value).toISOString() : null, updated_at: new Date().toISOString()};
       if (newCoverUrl) payload.cover_url = newCoverUrl;
       if (editingArticle) {
         const before = {...editingArticle};
