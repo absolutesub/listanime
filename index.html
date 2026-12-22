@@ -542,13 +542,21 @@ footer{
   <p id="contactContent">Carregando informações...</p>
   <div id="contactEmail" class="institutional-contact" hidden></div>
 </section>
+<section id="termos" class="institutional-page" hidden aria-live="polite">
+  <h2>Termos de Uso</h2>
+  <p id="termsContent">Carregando informações...</p>
+</section>
+<section id="privacidade" class="institutional-page" hidden aria-live="polite">
+  <h2>Política de Privacidade</h2>
+  <p id="privacyContent">Carregando informações...</p>
+</section>
 <section id="adminMount" hidden aria-live="polite"></section>
 <footer>
   <p id="siteFooterCopyright">© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
   <p style="margin-top:8px">
     <span id="siteFooterLanguages">Português · English · 日本語 · Español</span>
   </p>
-  <p style="margin-top:8px"><a href="#sobre">Sobre</a> · <a href="#contato">Contato</a></p>
+  <p style="margin-top:8px"><a href="#sobre">Sobre</a> · <a href="#contato">Contato</a> · <a href="#termos">Termos de Uso</a> · <a href="#privacidade">Privacidade</a></p>
 </footer>
 <script type="module">
 import "./js/site-settings.js";
@@ -579,7 +587,7 @@ const ANILIST_TIMEOUT_MS = 15000;
 
 async function carregarConteudoPublico() {
   try {
-    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "seo", "footer", "about", "contact"]);
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "seo", "footer", "about", "contact", "terms", "privacy"]);
     if (error) return;
     const content = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
     const hero = content.get("home_hero");
@@ -590,6 +598,8 @@ async function carregarConteudoPublico() {
     const footer = content.get("footer");
     const about = content.get("about");
     const contact = content.get("contact");
+    const terms = content.get("terms");
+    const privacy = content.get("privacy");
     if (hero?.title) document.getElementById("homeHeroTitle").textContent = hero.title;
     if (hero?.description) document.getElementById("homeHeroDescription").textContent = hero.description;
     if (hero?.banner_url) {
@@ -620,6 +630,8 @@ async function carregarConteudoPublico() {
       contactEmail.textContent = `E-mail: ${contact.email}`;
       contactEmail.hidden = false;
     }
+    if (terms?.content) document.getElementById("termsContent").textContent = terms.content;
+    if (privacy?.content) document.getElementById("privacyContent").textContent = privacy.content;
   } catch (error) {
     console.warn("Conteúdo editorial não disponível:", error);
   }
@@ -760,7 +772,7 @@ async function loadCurrentSeason() {
 }
 
 function mostrarPagina(id) {
-  ["homeTemporada", "catalogo", "minhaLista", "comunidade", "notificacoes", "noticias", "artigoDetalhes", "sobre", "contato"].forEach(sectionId => {
+  ["homeTemporada", "catalogo", "minhaLista", "comunidade", "notificacoes", "noticias", "artigoDetalhes", "sobre", "contato", "termos", "privacidade"].forEach(sectionId => {
     const section = document.getElementById(sectionId);
     if (section) section.hidden = sectionId !== id;
   });
@@ -1336,6 +1348,16 @@ document.querySelectorAll('a[href="#sobre"], a[href="#contato"]')
     window.location.hash = pagina;
   }));
 
+document.querySelectorAll('a[href="#termos"], a[href="#privacidade"]')
+  .forEach(link => link.addEventListener("click", event => {
+    event.preventDefault();
+    const pagina = link.getAttribute("href").slice(1);
+    const titulo = pagina === "termos" ? "Termos de Uso — ListAnime" : "Privacidade — ListAnime";
+    atualizarMetaArtigo(titulo, pagina === "termos" ? "Termos de uso do ListAnime." : "Política de privacidade do ListAnime.");
+    mostrarPagina(pagina);
+    window.location.hash = pagina;
+  }));
+
 function sincronizarPaginaPelaRota() {
   const rota = window.location.hash;
   if (rota.startsWith("#noticia/")) {
@@ -1364,6 +1386,12 @@ function sincronizarPaginaPelaRota() {
   } else if (rota === "#contato") {
     atualizarMetaArtigo("Contato — ListAnime", "Entre em contato com o ListAnime.");
     mostrarPagina("contato");
+  } else if (rota === "#termos") {
+    atualizarMetaArtigo("Termos de Uso — ListAnime", "Termos de uso do ListAnime.");
+    mostrarPagina("termos");
+  } else if (rota === "#privacidade") {
+    atualizarMetaArtigo("Privacidade — ListAnime", "Política de privacidade do ListAnime.");
+    mostrarPagina("privacidade");
   } else if (rota === "#inicio" || !rota) {
     atualizarMetaArtigo();
     mostrarPagina("homeTemporada");
