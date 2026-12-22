@@ -1326,7 +1326,10 @@ async function renderContentAdmin(target) {
   const communityTitle = document.createElement("input");
   const footerCopyright = document.createElement("input");
   const footerLanguages = document.createElement("input");
-  [["Título principal", heroTitle], ["Descrição principal", heroDescription], ["Título do catálogo", catalogTitle], ["Título da Minha Lista", listTitle], ["Título da Comunidade", communityTitle], ["Título SEO da página", seoTitle], ["Descrição SEO", seoDescription], ["Texto do rodapé", footerCopyright], ["Idiomas do rodapé", footerLanguages]].forEach(([label, field]) => {
+  const aboutContent = document.createElement("textarea");
+  const contactContent = document.createElement("textarea");
+  const contactEmail = document.createElement("input");
+  [["Título principal", heroTitle], ["Descrição principal", heroDescription], ["Título do catálogo", catalogTitle], ["Título da Minha Lista", listTitle], ["Título da Comunidade", communityTitle], ["Título SEO da página", seoTitle], ["Descrição SEO", seoDescription], ["Texto do rodapé", footerCopyright], ["Idiomas do rodapé", footerLanguages], ["Texto da página Sobre", aboutContent], ["Texto da página Contato", contactContent], ["E-mail de contato", contactEmail]].forEach(([label, field]) => {
     form.appendChild(make("label", null, label));
     field.required = true;
     field.maxLength = 500;
@@ -1340,7 +1343,7 @@ async function renderContentAdmin(target) {
   target.appendChild(form);
   let original = {};
   try {
-    const keys = ["home_hero", "catalog", "my_list", "community", "seo", "footer"];
+    const keys = ["home_hero", "catalog", "my_list", "community", "seo", "footer", "about", "contact"];
     const {data, error} = await supabase.from("site_content").select("content_key, content_value, updated_at").in("content_key", keys);
     if (error) throw error;
     const byKey = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
@@ -1354,6 +1357,9 @@ async function renderContentAdmin(target) {
     seoDescription.value = original.seo.description || "Sua comunidade de animes.";
     footerCopyright.value = original.footer.copyright || "";
     footerLanguages.value = original.footer.languages || "";
+    aboutContent.value = original.about.content || "Conheça o ListAnime, uma comunidade para descobrir animes e compartilhar recomendações.";
+    contactContent.value = original.contact.content || "Entre em contato com a equipe do ListAnime.";
+    contactEmail.value = original.contact.email || "";
     if (original.home_hero.banner_url) {
       const currentBanner = document.createElement("small");
       currentBanner.textContent = "Banner atual configurado. Selecione um novo arquivo para substituir.";
@@ -1377,11 +1383,13 @@ async function renderContentAdmin(target) {
         {content_key: "my_list", content_value: {title: listTitle.value.trim()}, updated_by: user.id},
         {content_key: "community", content_value: {title: communityTitle.value.trim()}, updated_by: user.id},
         {content_key: "seo", content_value: {title: seoTitle.value.trim(), description: seoDescription.value.trim()}, updated_by: user.id},
-        {content_key: "footer", content_value: {copyright: footerCopyright.value.trim(), languages: footerLanguages.value.trim()}, updated_by: user.id}
+        {content_key: "footer", content_value: {copyright: footerCopyright.value.trim(), languages: footerLanguages.value.trim()}, updated_by: user.id},
+        {content_key: "about", content_value: {content: aboutContent.value.trim()}, updated_by: user.id},
+        {content_key: "contact", content_value: {content: contactContent.value.trim(), email: contactEmail.value.trim()}, updated_by: user.id}
       ];
       const {data, error} = await supabase.from("site_content").upsert(updates).select();
       if (error) throw error;
-      await recordAudit({action: "update", entityType: "site_content", entityId: "home_hero,catalog,my_list,community,seo,footer", beforeData: original, afterData: data, reason: "Conteúdo público atualizado"});
+      await recordAudit({action: "update", entityType: "site_content", entityId: "home_hero,catalog,my_list,community,seo,footer,about,contact", beforeData: original, afterData: data, reason: "Conteúdo público atualizado"});
       message.textContent = "Conteúdo salvo. Recarregue a página pública para visualizar.";
     } catch (error) {
       message.textContent = error.message || "Não foi possível salvar o conteúdo.";
