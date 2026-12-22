@@ -833,6 +833,7 @@ async function carregarArtigoPublico(slug) {
     .select("title, excerpt, content, cover_url, published_at")
     .eq("slug", slug)
     .eq("status", "published")
+    .lte("published_at", new Date().toISOString())
     .maybeSingle();
   if (error || !article) {
     atualizarMetaArtigo("Notícia não encontrada — ListAnime", "A notícia solicitada não foi encontrada ou ainda não foi publicada.");
@@ -901,6 +902,7 @@ async function carregarArtigoPublico(slug) {
     .from("site_articles")
     .select("slug, title, cover_url, published_at")
     .eq("status", "published")
+    .lte("published_at", new Date().toISOString())
     .neq("slug", slug)
     .order("published_at", {ascending: false})
     .limit(4);
@@ -980,7 +982,7 @@ async function carregarArtigosPublicos() {
     loading = true;
     if (moreButton) { moreButton.disabled = true; moreButton.textContent = "Carregando..."; }
     const from = page * pageSize;
-    const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, cover_url, published_at").eq("status", "published").order("published_at", {ascending: false}).range(from, from + pageSize - 1);
+    const {data, error} = await supabase.from("site_articles").select("id, slug, title, excerpt, content, cover_url, published_at").eq("status", "published").lte("published_at", new Date().toISOString()).order("published_at", {ascending: false}).range(from, from + pageSize - 1);
     if (error) {
       status.textContent = "Não foi possível carregar as notícias.";
       loading = false;
