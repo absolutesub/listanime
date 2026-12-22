@@ -394,6 +394,7 @@ main{padding:35px 6%}
 .articles-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.article-card{padding:18px;background:#1d182b;border:1px solid #3b2e51;border-radius:12px}.article-card img{width:100%;height:150px;object-fit:cover;border-radius:8px;margin-bottom:12px}.article-card p{color:#cfc5da;line-height:1.5;margin-top:8px}.article-card small{color:#9c91aa}
 .articles-search{width:100%;max-width:620px;margin:0 0 18px;padding:12px 14px;border:1px solid #4b3a6c;border-radius:9px;background:#211a30;color:#fff;outline:none}.articles-search:focus{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(167,139,250,.12)}
 .article-card h3{margin:0}.article-card-link{display:block;color:inherit;text-decoration:none}.article-card-link:hover h3{color:#c4a5fd}.article-detail-page{max-width:900px;margin:25px auto;padding:28px;background:#1d182b;border:1px solid #3b2e51;border-radius:14px}.article-detail-page h1{font-size:clamp(28px,4vw,44px);line-height:1.12;margin:12px 0}.article-detail-page img{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:10px;margin:18px 0}.article-detail-date{color:#9c91aa}.article-detail-content{color:#ddd;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:22px}.article-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.article-back{background:#302449}
+.institutional-page{max-width:850px;margin:25px auto;padding:28px;background:#1d182b;border:1px solid #3b2e51;border-radius:14px}.institutional-page h2{margin-bottom:14px}.institutional-page p{color:#d4cadd;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}.institutional-contact{margin-top:22px;padding:16px;background:#292238;border-radius:9px;color:#c4a5fd}
 .post-comments{
   border-top:1px solid #393047;
   padding-top:15px;
@@ -532,12 +533,22 @@ footer{
   <button id="articlesMore" class="catalog-more" type="button" hidden>Carregar mais notícias</button>
 </section>
 <section id="artigoDetalhes" hidden aria-live="polite"></section>
+<section id="sobre" class="institutional-page" hidden aria-live="polite">
+  <h2>Sobre o ListAnime</h2>
+  <p id="aboutContent">Carregando informações...</p>
+</section>
+<section id="contato" class="institutional-page" hidden aria-live="polite">
+  <h2>Contato</h2>
+  <p id="contactContent">Carregando informações...</p>
+  <div id="contactEmail" class="institutional-contact" hidden></div>
+</section>
 <section id="adminMount" hidden aria-live="polite"></section>
 <footer>
   <p id="siteFooterCopyright">© 2026 ListAnime — Uma comunidade para fãs do mundo inteiro.</p>
   <p style="margin-top:8px">
     <span id="siteFooterLanguages">Português · English · 日本語 · Español</span>
   </p>
+  <p style="margin-top:8px"><a href="#sobre">Sobre</a> · <a href="#contato">Contato</a></p>
 </footer>
 <script type="module">
 import "./js/site-settings.js";
@@ -568,7 +579,7 @@ const ANILIST_TIMEOUT_MS = 15000;
 
 async function carregarConteudoPublico() {
   try {
-    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "seo", "footer"]);
+    const {data, error} = await supabase.from("site_content").select("content_key, content_value").in("content_key", ["home_hero", "catalog", "my_list", "community", "seo", "footer", "about", "contact"]);
     if (error) return;
     const content = new Map((data || []).map(item => [item.content_key, item.content_value || {}]));
     const hero = content.get("home_hero");
@@ -577,6 +588,8 @@ async function carregarConteudoPublico() {
     const community = content.get("community");
     const seo = content.get("seo");
     const footer = content.get("footer");
+    const about = content.get("about");
+    const contact = content.get("contact");
     if (hero?.title) document.getElementById("homeHeroTitle").textContent = hero.title;
     if (hero?.description) document.getElementById("homeHeroDescription").textContent = hero.description;
     if (hero?.banner_url) {
@@ -600,6 +613,13 @@ async function carregarConteudoPublico() {
     }
     if (footer?.copyright) document.getElementById("siteFooterCopyright").textContent = footer.copyright;
     if (footer?.languages) document.getElementById("siteFooterLanguages").textContent = footer.languages;
+    if (about?.content) document.getElementById("aboutContent").textContent = about.content;
+    if (contact?.content) document.getElementById("contactContent").textContent = contact.content;
+    if (contact?.email) {
+      const contactEmail = document.getElementById("contactEmail");
+      contactEmail.textContent = `E-mail: ${contact.email}`;
+      contactEmail.hidden = false;
+    }
   } catch (error) {
     console.warn("Conteúdo editorial não disponível:", error);
   }
@@ -740,7 +760,7 @@ async function loadCurrentSeason() {
 }
 
 function mostrarPagina(id) {
-  ["homeTemporada", "catalogo", "minhaLista", "comunidade", "notificacoes", "noticias", "artigoDetalhes"].forEach(sectionId => {
+  ["homeTemporada", "catalogo", "minhaLista", "comunidade", "notificacoes", "noticias", "artigoDetalhes", "sobre", "contato"].forEach(sectionId => {
     const section = document.getElementById(sectionId);
     if (section) section.hidden = sectionId !== id;
   });
@@ -1307,6 +1327,15 @@ document.querySelector('a[href="#noticias"]')
     carregarArtigosPublicos();
   });
 
+document.querySelectorAll('a[href="#sobre"], a[href="#contato"]')
+  .forEach(link => link.addEventListener("click", event => {
+    event.preventDefault();
+    const pagina = link.getAttribute("href").slice(1);
+    atualizarMetaArtigo(pagina === "sobre" ? "Sobre — ListAnime" : "Contato — ListAnime", pagina === "sobre" ? "Conheça o ListAnime." : "Entre em contato com o ListAnime.");
+    mostrarPagina(pagina);
+    window.location.hash = pagina;
+  }));
+
 function sincronizarPaginaPelaRota() {
   const rota = window.location.hash;
   if (rota.startsWith("#noticia/")) {
@@ -1329,6 +1358,12 @@ function sincronizarPaginaPelaRota() {
     atualizarMetaArtigo("Notícias — ListAnime", "Notícias e artigos da comunidade ListAnime.");
     mostrarPagina("noticias");
     carregarArtigosPublicos();
+  } else if (rota === "#sobre") {
+    atualizarMetaArtigo("Sobre — ListAnime", "Conheça o ListAnime.");
+    mostrarPagina("sobre");
+  } else if (rota === "#contato") {
+    atualizarMetaArtigo("Contato — ListAnime", "Entre em contato com o ListAnime.");
+    mostrarPagina("contato");
   } else if (rota === "#inicio" || !rota) {
     atualizarMetaArtigo();
     mostrarPagina("homeTemporada");
