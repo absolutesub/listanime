@@ -224,23 +224,15 @@ export async function abrirPerfil() {
         message.textContent = "Salvando perfil...";
 
         perfil = await salvarPerfil({
-          display_name: area
-            .querySelector("#displayName")
-            .value.trim(),
+  display_name: area
+    .querySelector("#displayName")
+    .value.trim(),
 
-          username,
+  username,
 
-          bio: area.querySelector("#bio").value.trim(),
+  bio: area.querySelector("#bio").value.trim(),
 
-          language: area.querySelector("#language").value
-        });
+  language: area.querySelector("#language").value,
 
-        message.textContent = "Perfil salvo com sucesso!";
-
-      } catch (error) {
-        message.textContent = "Erro: " + error.message;
-      }
-    }
-  );
-}
-
+  is_list_public: area.querySelector("#isListPublic").checked
+});
