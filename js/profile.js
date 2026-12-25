@@ -27,7 +27,8 @@ export async function salvarPerfil({
   username,
   display_name,
   bio,
-  language
+  language,
+  is_list_public = true
 }) {
   const {
     data: { user },
@@ -44,7 +45,8 @@ export async function salvarPerfil({
       username,
       display_name,
       bio,
-      language
+      language,
+      is_list_public
     })
     .select()
     .single();
@@ -53,6 +55,7 @@ export async function salvarPerfil({
 
   return data;
 }
+
 
 // Enviar foto de perfil
 export async function enviarAvatar(arquivo) {
